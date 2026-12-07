@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Disposible Camera | Layar</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="/theme.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500;1,700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="/theme.css" rel="stylesheet">
+<style>
+  @keyframes marquee { to { transform: translateX(-50%); } }
+  .marquee { animation: marquee 40s linear infinite; }
+  .marquee.rev { animation-direction: reverse; }
+  .tile { height: 100%; aspect-ratio: 4 / 3; margin-right: .75rem; flex-shrink: 0; object-fit: cover; border-radius: .5rem; border: 3px solid #fff; box-shadow: 0 10px 28px rgba(0,0,0,.55), 0 0 0 1px rgba(255,51,85,.55); }
+  .vignette { background: radial-gradient(ellipse at center, transparent 50%, rgba(18,3,10,.8) 100%); }
+  .scrim { background: linear-gradient(135deg, rgba(18,3,10,.9), transparent 42%); }
+  @keyframes scan { from { top: -2%; } to { top: 102%; } }
+  .scanline { animation: scan 1.1s linear infinite; }
+  @keyframes beat { 50% { transform: scale(1.3); opacity: .5; } }
+  .rays { background: radial-gradient(circle at center, rgba(255,51,85,.4), transparent 60%); animation: beat 1s ease-in-out infinite; }
+  @keyframes spinIn { from { transform: var(--from); opacity: 0; } to { transform: var(--to); opacity: 1; } }
+  .spin { animation: spinIn 1.8s cubic-bezier(.2,.8,.2,1) both; }
+  .spin-0 { --from: rotate(-720deg) scale(0); --to: rotate(0deg) scale(1); }
+  .spin-1 { --from: perspective(900px) rotateY(900deg) scale(.2); --to: perspective(900px) rotateY(0deg) scale(1); }
+  .spin-2 { --from: perspective(900px) rotateX(-720deg) scale(.3); --to: perspective(900px) rotateX(0deg) scale(1); }
+  .spin-3 { --from: translate(-110vw,-60vh) rotate(1080deg) scale(.3); --to: translate(0,0) rotate(0deg) scale(1); }
+  .spin-4 { --from: perspective(900px) rotate3d(1,1,1,720deg) scale(.2); --to: perspective(900px) rotate3d(1,1,1,0deg) scale(1); }
+  @media (prefers-reduced-motion: reduce) { .marquee, .spin, .scanline, .rays { animation: none; } }
+</style>
+</head>
+<body class="h-screen overflow-hidden text-blush antialiased">
+
+<div id="rows" class="absolute inset-0 flex flex-col gap-3 p-4"></div>
+
+<div id="empty" class="absolute inset-0 z-10 flex flex-col items-center justify-center px-6 text-center">
+  <img src="/img/mascot.gif" alt="" class="float w-40" style="image-rendering: pixelated;">
+  <p class="mt-6 font-display text-5xl font-bold italic text-white glow">Menunggu foto pertama...</p>
+  <p class="mt-3 text-lg text-blush/70">Unggah lewat <b id="url" class="text-white"></b></p>
+</div>
+
+<div class="vignette pointer-events-none absolute inset-0 z-10"></div>
+<div class="scrim pointer-events-none absolute inset-0 z-10"></div>
+
+<!-- Logo kiri atas -->
+<header class="absolute left-0 top-0 z-20 p-6">
+  <div class="glass flex items-center gap-4 rounded-2xl px-5 py-3 shadow-[0_0_40px_rgba(255,51,85,.4)]">
+    <img src="/img/logo.png" onerror="this.onerror=null;this.src='/img/logo.svg'" alt="Logo Disposible Camera" class="h-14 w-auto object-contain">
+    <span class="leading-none"><span class="block text-[11px] tracking-[.45em] text-blush/80">DISPOSIBLE</span><span class="shine font-display text-4xl font-bold italic">Camera</span></span>
+  </div>
+</header>
+
+<!-- Kontrol tersembunyi: muncul saat kursor mendekati tepi bawah -->
+<div class="group fixed inset-x-0 bottom-0 z-30 flex h-20 items-end justify-center pb-4">
+  <div class="flex items-center gap-4 rounded-full border border-white/20 bg-maroon-950/85 px-5 py-2 text-sm opacity-0 backdrop-blur transition duration-500 focus-within:opacity-100 group-hover:opacity-100">
+    <span>Foto acak berikutnya dalam <b id="timer" class="tabular-nums text-white">10:00</b></span>
+    <button id="spinNow" class="rounded-full bg-neon px-4 py-1 font-bold text-white">Acak sekarang</button>
+    <button id="full" class="rounded-full border border-white/40 px-4 py-1 text-white">Layar penuh</button>
+  </div>
+</div>
+
+<!-- Foto acak -->
+<div id="spot" style="display:none" class="fixed inset-0 z-50 items-center justify-center overflow-hidden bg-maroon-950/95 p-6" role="dialog" aria-modal="true" aria-label="Foto acak">
+  <div class="rays pointer-events-none absolute inset-0"></div>
+  <div id="scan" style="display:none" class="scanline pointer-events-none absolute inset-x-0 h-1 bg-neon shadow-[0_0_30px_8px_rgba(255,51,85,.8)]"></div>
+  <p id="spotTitle" class="animate-pulse absolute inset-x-0 top-10 text-center font-display text-4xl font-bold italic text-white glow md:text-6xl">Mengacak foto...</p>
+  <figure id="spotCard" class="relative rounded-md bg-white p-3 pb-14 shadow-[0_0_90px_rgba(255,51,85,.65)]">
+    <img id="spotImg" alt="Foto acak" class="max-h-[62vh] max-w-[85vw] rounded-sm object-contain">
+    <figcaption id="spotCap" class="absolute inset-x-0 bottom-3 text-center font-display text-xl font-bold italic text-maroon-800"></figcaption>
+  </figure>
+  <div id="burst" class="pointer-events-none absolute inset-0"></div>
+  <div id="flash" class="pointer-events-none absolute inset-0 bg-white opacity-0"></div>
+  <img src="/img/mascot.gif" alt="" class="absolute bottom-6 right-6 h-24 w-24 md:h-32 md:w-32" style="image-rendering: pixelated;">
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+let photos = [], sig = '';
+$('#url').textContent = location.origin;
+
+/* Dinding reel: 5 baris penuh layar, arah selang-seling */
+const ROWS = 5, SEC_PER_TILE = [3, 4.2, 2.8, 3.8, 3.2];
+function render() {
+  $('#empty').style.display = photos.length ? 'none' : '';
+  $('#rows').innerHTML = photos.length ? Array.from({ length: ROWS }, (_, r) => {
+    const shift = (r * 3) % photos.length;
+    const row = photos.slice(shift).concat(photos.slice(0, shift));
+    if (r % 2) row.reverse();
+    let seq = row.slice();
+    while (seq.length < 14) seq = seq.concat(row);
+    const tiles = seq.map(n => `<img src="/uploads/${n}" alt="" class="tile">`).join('');
+    return `<div class="min-h-0 flex-1 overflow-hidden"><div class="marquee ${r % 2 ? 'rev' : ''} flex h-full w-max" style="animation-duration:${seq.length * SEC_PER_TILE[r]}s">${tiles}${tiles}</div></div>`;
+  }).join('') : '';
+}
+async function refresh() {                      // layar ikut berubah saat ada unggahan baru
+  try { const d = await (await fetch('/api/photos')).json(); if (d.join() !== sig) { sig = d.join(); photos = d; render(); } } catch {}
+}
+refresh(); setInterval(refresh, 8000);
+
+/* Foto acak tiap 10 menit, dengan efek mengacak ala mesin slot */
+const EVERY = 10 * 60 * 1000, SPINS = 5;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let next = Date.now() + EVERY, run = 0, closeTimer, lastPhoto = '', lastSpin = -1;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const rnd = (a, b) => a + Math.random() * (b - a);
+const fmt = ms => { const s = Math.ceil(ms / 1000); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+
+function burst() {
+  const box = $('#burst'), cols = ['#ff3355', '#ffd6dc', '#ffffff', '#ff7a8f', '#9d1230'];
+  box.innerHTML = '';
+  for (let i = 0; i < 3; i++) {
+    const r = document.createElement('div');
+    r.style.cssText = 'position:absolute;left:50%;top:50%;width:240px;height:240px;margin:-120px;border:3px solid #ff3355;border-radius:50%;opacity:0';
+    box.appendChild(r);
+    r.animate([{ transform: 'scale(.3)', opacity: .9 }, { transform: 'scale(7)', opacity: 0 }], { duration: 1500, delay: i * 220, easing: 'ease-out', fill: 'forwards' });
+  }
+  for (let i = 0; i < 70; i++) {
+    const p = document.createElement('i'), a = rnd(0, 6.28), d = rnd(160, innerWidth / 2.2);
+    p.style.cssText = `position:absolute;left:50%;top:50%;width:${rnd(6, 13)}px;height:${rnd(10, 20)}px;background:${cols[i % 5]}`;
+    box.appendChild(p);
+    p.animate([{ transform: 'translate(0,0) rotate(0deg)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d + 140}px) rotate(${rnd(300, 1000)}deg)`, opacity: 0 }], { duration: rnd(1400, 2400), easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'forwards' });
+  }
+}
+
+async function showRandom() {
+  if (!photos.length) return false;
+  const id = ++run, spot = $('#spot'), img = $('#spotImg'), card = $('#spotCard'), title = $('#spotTitle');
+  const pick = prev => { const pool = photos.length > 1 ? photos.filter(n => n !== prev) : photos; return pool[Math.floor(Math.random() * pool.length)]; };
+  const winner = pick(lastPhoto);
+  let k; do { k = Math.floor(Math.random() * SPINS); } while (k === lastSpin);
+  lastSpin = k; lastPhoto = winner;
+
+  clearTimeout(closeTimer);
+  card.className = card.className.replace(/\bspin(-\d)?\b/g, '').trim();
+  $('#burst').innerHTML = '';
+  $('#scan').style.display = 'block';
+  spot.style.display = 'flex';
+  title.textContent = 'Mengacak foto...'; title.classList.add('animate-pulse');
+  $('#spotCap').textContent = 'Mencari...';
+  await Promise.all(photos.map(n => { const i = new Image(); i.src = '/uploads/' + n; return i.decode().catch(() => {}); }));
+  if (id !== run) return true;
+
+  const steps = calm ? 1 : 26;
+  let prev = '';
+  for (let i = 0; i < steps; i++) {
+    const t = i / Math.max(steps - 1, 1), last = i === steps - 1;
+    prev = last ? winner : pick(prev);
+    img.src = '/uploads/' + prev;
+    if (!last) {
+      card.style.transform = `translate(${rnd(-14, 14)}px,${rnd(-10, 10)}px) rotate(${rnd(-8, 8)}deg) scale(${rnd(.94, 1.04)})`;
+      card.style.filter = `blur(${(1 - t) * 5}px) hue-rotate(${rnd(-50, 50)}deg) saturate(1.6)`;
+      await sleep(50 + 420 * t * t * t);
+      if (id !== run) return true;
+    }
+  }
+
+  card.style.transform = ''; card.style.filter = '';
+  $('#scan').style.display = 'none';
+  title.classList.remove('animate-pulse'); title.textContent = 'Ketemu!';
+  $('#spotCap').textContent = `Foto ke-${photos.indexOf(winner) + 1} dari ${photos.length}`;
+  void card.offsetWidth;
+  card.classList.add('spin', 'spin-' + k);
+  if (!calm) {
+    $('#flash').animate([{ opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 0 }], { duration: 800 });
+    spot.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-14px,8px)' }, { transform: 'translate(12px,-10px)' }, { transform: 'translate(-8px,5px)' }, { transform: 'translate(0,0)' }], { duration: 500 });
+    burst();
+  }
+  closeTimer = setTimeout(closeSpot, 10000);
+  return true;
+}
+function closeSpot() { run++; clearTimeout(closeTimer); $('#spot').style.display = 'none'; }
+
+function tick() {
+  const left = Math.max(0, next - Date.now());
+  $('#timer').textContent = fmt(left);
+  if (left === 0) { next = Date.now() + EVERY; showRandom(); }
+}
+const toggleFull = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+$('#spinNow').onclick = showRandom;
+$('#full').onclick = toggleFull;
+$('#spot').addEventListener('click', closeSpot);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeSpot();
+  if (e.key === 'f') toggleFull();       // pintasan keyboard
+  if (e.key === 'r') showRandom();
+});
+setInterval(tick, 1000); tick();
+</script>
+</body>
+</html>

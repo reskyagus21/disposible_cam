@@ -1,0 +1,9 @@
+body { background: radial-gradient(ellipse at 50% -10%, #6b0f24 0%, #2a0510 50%, #12030a 100%) fixed; font-family: 'Space Grotesk', sans-serif; }
+.grid-bg { background-image: linear-gradient(rgba(255,51,85,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(255,51,85,.08) 1px, transparent 1px); background-size: 48px 48px; -webkit-mask-image: linear-gradient(#000, transparent 80%); mask-image: linear-gradient(#000, transparent 80%); }
+.glow { text-shadow: 0 0 14px rgba(255,51,85,.7), 0 0 48px rgba(255,51,85,.3); }
+.glass { background: rgba(74,10,26,.5); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,.18); }
+.shine { background: linear-gradient(100deg, #fff 40%, #ff9aab 50%, #fff 60%) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shine 5s linear infinite; }
+@keyframes shine { to { background-position: -200% 0; } }
+@keyframes floaty { 50% { transform: translateY(-10px); } }
+.float { animation: floaty 5s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .float, .shine { animation: none; } }
