@@ -12,17 +12,30 @@
   /* The whole screen is a late-90s silver CRT TV: the roll plays on the glass, max+ is the maker's badge */
   body { padding: 20px 20px 0; background: linear-gradient(180deg, #eef0f6, #c9ccd8 70%, #b3b7c6);
     box-shadow: inset 6px 6px 0 var(--hi), inset -6px -6px 0 var(--lo); }
-  .tube { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 3% / 4%; background: var(--night);
+  .tube { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 6% / 9%; background: var(--night);
     box-shadow: 0 0 0 16px #1e1f26, 0 0 0 20px #4d5160, 0 0 0 24px var(--lo); margin: 24px 24px 20px; }
+  /* convex glass: light falls off toward the rim, a curved glare top-left, a faint bounce bottom-right */
   .glass { position: absolute; inset: 0; z-index: 20; pointer-events: none; border-radius: inherit;
+    box-shadow: inset 0 0 120px 28px rgb(0 0 0 / .6), inset 0 0 0 2px rgb(255 255 255 / .06);
     background: repeating-linear-gradient(180deg, transparent 0 2px, rgb(0 0 0 / .14) 2px 4px),
-      linear-gradient(160deg, rgb(255 255 255 / .09), transparent 30%),
-      radial-gradient(ellipse at center, transparent 70%, rgb(0 0 0 / .45)); }
+      radial-gradient(ellipse 60% 34% at 28% 8%, rgb(255 255 255 / .22), transparent 70%),
+      radial-gradient(ellipse 30% 16% at 80% 92%, rgb(255 255 255 / .06), transparent 70%),
+      radial-gradient(ellipse 75% 70% at 50% 50%, transparent 50%, rgb(0 0 0 / .4) 80%, rgb(0 0 0 / .8)); }
   .osd { color: #7dff8c; font-family: 'Silkscreen', monospace; font-variant-numeric: tabular-nums; text-shadow: 2px 2px 0 #062b0c; }
   .front { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px; height: 72px; padding: 0 24px; }
   .slots { height: 32px; width: min(240px, 100%); background: repeating-linear-gradient(90deg, #6a6f80 0 4px, transparent 4px 10px); }
   .btn { width: 36px; height: 16px; background: var(--silver); box-shadow: inset 2px 2px 0 var(--hi), inset -2px -2px 0 var(--lo), 0 0 0 2px #6a6f80; }
   .pwr { width: 28px; height: 28px; border-radius: 50%; background: var(--silver); box-shadow: inset 3px 3px 0 var(--hi), inset -3px -3px 0 var(--lo), 0 0 0 2px #6a6f80; }
+  /* phones: thinner bezel, rounder glass, a slimmer front with just the badge and power */
+  @media (max-width: 640px), (max-height: 480px) {
+    body { padding: 8px 8px 0; box-shadow: inset 3px 3px 0 var(--hi), inset -3px -3px 0 var(--lo); }
+    .tube { margin: 12px 12px 10px; border-radius: 28px; box-shadow: 0 0 0 8px #1e1f26, 0 0 0 10px #4d5160, 0 0 0 12px var(--lo); }
+    .glass { box-shadow: inset 0 0 40px 8px rgb(0 0 0 / .6), inset 0 0 0 2px rgb(255 255 255 / .06); }
+    .front { height: 44px; padding: 0 12px; gap: 12px; }
+    .front img { height: 28px; width: auto; }
+    .hide-sm { display: none; }
+    .tile .num { left: 6px; bottom: 6px; padding: 0 4px; font-size: 11px; box-shadow: none; }
+  }
   .led { width: 8px; height: 8px; background: #3dff6a; box-shadow: inset 2px 2px 0 #c8ffd2, 0 0 0 2px #1e1f26; }
   /* Running mosaic: 4 lanes of edge-to-edge tiles sliding sideways forever, alternate lanes the other way */
   #wall { display: none; flex-direction: column; gap: 4px; padding: 4px 0; }
@@ -45,7 +58,7 @@
 
 <div class="tube">
 <!-- on-screen display, like the TV's channel banner -->
-<div class="osd pointer-events-none absolute inset-x-[3%] top-[4%] z-10 flex items-start justify-between text-[clamp(18px,1.6vw,30px)] leading-none">
+<div class="osd pointer-events-none absolute inset-x-[3%] top-[4%] z-10 flex flex-wrap items-start justify-between gap-2 text-[clamp(13px,1.6vw,30px)] leading-none">
   <p class="flex items-center gap-3 bg-night/70 px-4 py-3"><span>CH 01</span><span class="font-pixel font-bold text-cream">Disposable Camera</span></p>
   <p class="flex gap-6 bg-night/70 px-4 py-3"><span>Next pick <b id="timer" class="font-normal">10:00</b></span><span>Frames <b id="count" class="font-normal">00</b></span></p>
 </div>
@@ -54,7 +67,7 @@
   <div id="wall" class="absolute inset-0 hidden" aria-label="All photos"></div>
   <div id="empty" class="absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
     <img src="/img/mascot.gif" alt="" class="sprite w-48">
-    <p class="mt-8 font-pixel text-6xl font-bold"><span class="chrome-light">Waiting for the first photo</span></p>
+    <p class="mt-8 font-pixel text-[clamp(28px,5vw,60px)] font-bold"><span class="chrome-light">Waiting for the first photo</span></p>
     <p class="mt-6 flex items-center gap-4 text-2xl text-cream/80">Upload at <b id="url" class="lcd px-4 py-2 text-2xl font-normal"></b></p>
   </div>
 </main>
@@ -63,9 +76,9 @@
 
 <!-- front of the set: speaker slots, the max+ badge, buttons and power light -->
 <div class="front" aria-label="Screen info">
-  <div class="flex items-center gap-4"><i class="slots"></i></div>
+  <div class="flex items-center gap-4"><i class="slots hide-sm"></i></div>
   <div class="flex items-center gap-3"><img src="/img/logo.png" alt="max+" class="h-12 w-auto"><img src="/img/mascot.gif" alt="" class="sprite h-12 w-12"></div>
-  <div class="flex items-center justify-end gap-3"><i class="btn"></i><i class="btn"></i><i class="btn"></i><i class="led" title="Power"></i><i class="pwr"></i></div>
+  <div class="flex items-center justify-end gap-3"><i class="btn hide-sm"></i><i class="btn hide-sm"></i><i class="btn hide-sm"></i><i class="led" title="Power"></i><i class="pwr"></i></div>
 </div>
 
 <!-- Hidden controls: appear when the cursor nears the bottom edge -->
@@ -79,7 +92,7 @@
 
 <!-- Random pick: shuffles the roll, then develops the winner from big pixels to sharp -->
 <div id="spot" style="display:none" class="fixed inset-0 z-50 flex-col items-center justify-center overflow-hidden bg-night/95 p-6" role="dialog" aria-modal="true" aria-label="Random photo">
-  <p id="spotTitle" class="chrome-light mb-10 font-pixel text-7xl font-bold">Shuffling the roll…</p>
+  <p id="spotTitle" class="chrome-light mb-10 text-center font-pixel text-[clamp(28px,6vw,72px)] font-bold">Shuffling the roll…</p>
   <figure id="spotCard" class="print notch relative p-4 pb-16">
     <canvas id="spotCv" role="img" aria-label="Random photo" class="block bg-ink"></canvas>
     <figcaption id="spotCap" class="absolute inset-x-0 bottom-4 text-center font-pixel text-2xl font-semibold text-navy"></figcaption>
@@ -133,10 +146,12 @@ function renderWall() {
   $('#wall').style.display = photos.length ? 'flex' : '';
   if (!photos.length) return;
   const W = $('main').clientWidth, H = $('main').clientHeight;
-  const side = (H - 8 - 4 * (ROWS - 1)) / ROWS, newest = photos.slice().reverse(), n = newest.length;
-  $('#wall').innerHTML = Array.from({ length: ROWS }, (_, l) => {
-    let row = n >= 16 ? newest.filter((_, k) => k % ROWS === l)
-      : newest.slice(Math.round(l * n / ROWS)).concat(newest.slice(0, Math.round(l * n / ROWS)));
+  const rows = H > W * 1.2 ? 6 : ROWS;   // a phone held upright gets more, smaller lanes
+  // floor on the tile size: a squashed window must not make the repeat loop below run forever
+  const side = Math.max(32, (H - 8 - 4 * (rows - 1)) / rows), newest = photos.slice().reverse(), n = newest.length;
+  $('#wall').innerHTML = Array.from({ length: rows }, (_, l) => {
+    let row = n >= 16 ? newest.filter((_, k) => k % rows === l)
+      : newest.slice(Math.round(l * n / rows)).concat(newest.slice(0, Math.round(l * n / rows)));
     const copy = () => row.length * (side + 4);
     const one = row.slice(); while (copy() < W) row = row.concat(one);
     const dur = copy() / SPEED;
