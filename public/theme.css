@@ -40,6 +40,9 @@ img.sprite, .sprite img { image-rendering: pixelated; }
 .orb:hover { background: #fff; }
 .gel:active { transform: translateY(4px); box-shadow: inset 0 4px 0 var(--gel-lo), var(--n), 0 4px 0 var(--navy); }
 .orb[aria-pressed="true"] { background: var(--flash); }
+.orb[aria-checked="true"] { background: var(--navy); color: var(--cream); box-shadow: inset 4px 4px 0 #0b1330, var(--n), 0 2px 0 var(--navy); transform: translateY(4px); }
+.orb:disabled { opacity: .45; cursor: not-allowed; }
+.picked { outline: 4px solid var(--aqua); outline-offset: -4px; }
 .orb:active { transform: translateY(2px); box-shadow: inset 4px 4px 0 #b8bdcf, var(--n), 0 4px 0 var(--navy); }
 .gel[aria-disabled="true"] { background: #8a8fa3; box-shadow: inset 0 4px 0 #aab0c2, inset 0 -4px 0 #5f6478, var(--n), 0 8px 0 var(--navy); cursor: not-allowed; transform: none; }
 

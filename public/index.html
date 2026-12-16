@@ -15,6 +15,7 @@
 <link href="/tailwind.css" rel="stylesheet">
 <link href="/theme.css" rel="stylesheet">
 <script src="/film.js"></script>
+<script src="/print.js"></script>
 </head>
 <body id="dz" class="aqua min-h-screen text-navy antialiased">
 <main class="mx-auto max-w-2xl px-5 pb-16 sm:px-8">
@@ -87,8 +88,36 @@
     <div class="film notch mt-5 px-3 py-8 sm:px-4">
       <ol id="grid" class="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-5"></ol>
     </div>
+    <button id="printBtn" class="gel mt-6 w-full py-3 text-lg">
+      <svg viewBox="0 0 8 7" class="h-5 w-6" shape-rendering="crispEdges" aria-hidden="true" fill="currentColor"><path d="M0 0h8v1H0zM0 1h1v5H0zM7 1h1v5H7zM0 6h8v1H0zM5 2h1v1H5zM3 3h1v2H3zM2 4h1v1H2zM4 4h2v1H4z"/></svg>
+      <span>Make a print</span>
+    </button>
+    <p class="mt-3 text-center text-sm text-navy/70">Photobooth prints with 1, 3, 4 or 6 of your shots. Tap <b>↓</b> on a photo to save just that one.</p>
   </section>
 </main>
+
+<!-- Photobooth: pick a size, a frame and your shots, then save the print -->
+<dialog id="printer" class="shell m-auto max-h-[94vh] w-[calc(100%-24px)] max-w-lg overflow-y-auto border-0 p-4 text-navy backdrop:bg-navy/70" aria-labelledby="printTitle">
+  <div class="flex items-center justify-between gap-4">
+    <h2 id="printTitle" class="font-pixel text-2xl font-bold">Make a print</h2>
+    <button id="printClose" class="orb h-10 w-10" aria-label="Close"><svg viewBox="0 0 6 6" class="h-3 w-3" shape-rendering="crispEdges" aria-hidden="true" fill="currentColor"><path d="M0 0h1v1H0zM1 1h1v1H1zM2 2h2v2H2zM4 1h1v1H4zM5 0h1v1H5zM1 4h1v1H1zM0 5h1v1H0zM4 4h1v1H4zM5 5h1v1H5z"/></svg></button>
+  </div>
+  <p class="mt-4 font-label text-xs">Photos per print</p>
+  <div id="sizes" class="mt-2 grid grid-cols-4 gap-2" role="radiogroup" aria-label="Photos per print">
+    <button class="orb h-11 text-sm" role="radio" data-n="1">1 · 1×1</button>
+    <button class="orb h-11 text-sm" role="radio" data-n="3">3 · 3×1</button>
+    <button class="orb h-11 text-sm" role="radio" data-n="4">4 · 2×2</button>
+    <button class="orb h-11 text-sm" role="radio" data-n="6">6 · 3×3</button>
+  </div>
+  <p class="mt-4 font-label text-xs">Frame</p>
+  <div id="frames" class="-mx-1 mt-2 flex gap-3 overflow-x-auto px-1 pb-3 pt-1" role="radiogroup" aria-label="Frame"></div>
+  <p class="mt-3 font-label text-xs">Your shots <span class="font-sans normal-case text-navy/80">tap them in the order you want</span></p>
+  <ol id="pick" class="mt-2 grid grid-cols-5 gap-2"></ol>
+  <div class="viewfinder notch mt-5 grid place-items-center p-3" style="container-type: normal">
+    <canvas id="printCv" role="img" aria-label="Print preview" class="block h-auto max-h-[44vh] w-auto max-w-full"></canvas>
+  </div>
+  <button id="printSave" class="gel mt-5 w-full py-3 text-lg">Save print</button>
+</dialog>
 <!-- Selfie flash: the front camera has no light, so the screen turns white for the shot -->
 <div id="screenFlash" class="pointer-events-none fixed inset-0 z-50 hidden bg-white"></div>
 
@@ -99,6 +128,7 @@ let photos = [], busy = false;
 const GUEST = localStorage.guest ||= Array.from(crypto.getRandomValues(new Uint8Array(16)), b => (b % 36).toString(36)).join('');
 const H = { 'x-guest': GUEST };
 const pad = i => String(i + 1).padStart(2, '0');
+const DL = '<svg viewBox="0 0 6 7" class="h-3.5 w-3" shape-rendering="crispEdges" aria-hidden="true" fill="currentColor"><path d="M2 0h2v3H2zM0 3h6v1H0zM1 4h4v1H1zM2 5h2v1H2zM0 6h6v1H0z"/></svg>';
 const X = '<svg viewBox="0 0 6 6" class="h-3 w-3" shape-rendering="crispEdges" aria-hidden="true" fill="currentColor"><path d="M0 0h1v1H0zM1 1h1v1H1zM2 2h2v2H2zM4 1h1v1H4zM5 0h1v1H5zM1 4h1v1H1zM0 5h1v1H0zM4 4h1v1H4zM5 5h1v1H5z"/></svg>';
 
 function msg(text, err) {
@@ -115,14 +145,73 @@ function render() {
   $('#shoot').setAttribute('aria-disabled', full || busy);
   $('#shootText').textContent = full ? 'Your roll is full' : busy ? 'Developing…' : 'Take photo';
   $('#file').disabled = full;
+  $('#printBtn').setAttribute('aria-disabled', !photos.length);
   $('#grid').innerHTML = Array.from({ length: MAX }, (_, i) => `<li>${photos[i] ? `
     <figure class="relative">
       <img src="/uploads/${photos[i]}" alt="Frame ${pad(i)}" class="aspect-square w-full bg-ink object-cover">
       <button onclick="del('${photos[i]}', ${i})" aria-label="Delete frame ${pad(i)}" class="orb absolute right-1.5 top-1.5 h-8 w-8">${X}</button>
+      <button onclick="dl('${photos[i]}', ${i})" aria-label="Save frame ${pad(i)}" class="orb absolute bottom-1.5 right-1.5 h-8 w-8">${DL}</button>
     </figure>` : `
     <div class="grid aspect-square place-items-center bg-dark font-label text-2xl text-lcd/30">${pad(i)}</div>`}
     <span class="film-label mt-1 block text-[11px]">${pad(i)}</span></li>`).join('');
 }
+
+/* Saving: phones get the share sheet (Save to Photos), computers a plain download */
+async function save(blob, name) {
+  const file = new File([blob], name, { type: blob.type });
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    try { return await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+async function dl(name, i) {   // one shot, no frame, the file exactly as stored
+  try { save(await (await fetch('/uploads/' + name)).blob(), `dispocam-${pad(i)}${name.slice(name.lastIndexOf('.'))}`); } catch { offline(); }
+}
+
+/* Photobooth prints (layouts and frames in print.js) */
+let pSize = 4, pFrame = FRAMES[0], picked = [], drawRun = 0;
+const imgCache = {}, loadI = src => imgCache[src] ||= new Promise(r => { const i = new Image(); i.onload = i.onerror = () => r(i); i.src = src; });
+const assets = { stamp: stampText() };
+// your picks first, then the newest shots fill the rest
+const chosen = () => picked.concat(photos.slice().reverse().filter(n => !picked.includes(n))).slice(0, pSize);
+async function openPrinter() {
+  if (!photos.length) return;
+  assets.mascot = await loadI('/img/mascot.gif');
+  await Promise.all(['700 40px "Pixelify Sans"', '400 40px Silkscreen'].map(f => document.fonts.load(f)));
+  if (pSize > photos.length) pSize = [6, 4, 3, 1].find(n => n <= photos.length);
+  picked = picked.filter(n => photos.includes(n)).slice(0, pSize);
+  $('#frames').innerHTML = FRAMES.map((f, i) => `<button class="orb h-10 shrink-0 px-3 text-sm" role="radio" data-f="${i}">${f.name}</button>`).join('');
+  $('#printer').showModal();
+  drawPrinter();
+}
+async function drawPrinter() {
+  const run = ++drawRun, ch = chosen();
+  document.querySelectorAll('#sizes [data-n]').forEach(b => {
+    const n = +b.dataset.n;
+    b.setAttribute('aria-checked', n === pSize);
+    b.disabled = n > photos.length;
+    b.title = b.disabled ? `Take ${n} shots first` : '';
+  });
+  document.querySelectorAll('#frames [data-f]').forEach(b => b.setAttribute('aria-checked', FRAMES[+b.dataset.f] === pFrame));
+  $('#pick').innerHTML = photos.map((n, i) => { const k = ch.indexOf(n); return `<li><button class="relative block w-full${k >= 0 ? ' picked' : ''}" data-p="${n}" aria-pressed="${k >= 0}" aria-label="Frame ${pad(i)}${k >= 0 ? ', slot ' + (k + 1) : ''}">
+    <img src="/uploads/${n}" alt="" class="aspect-square w-full object-cover">${k >= 0 ? `<span class="lcd absolute left-0 top-0 px-1 text-xs">${k + 1}</span>` : ''}</button></li>`; }).join('');
+  const imgs = await Promise.all(ch.map(n => loadI('/uploads/' + n)));
+  if (run === drawRun) renderPrint($('#printCv'), pSize, pFrame, imgs, assets);
+}
+$('#printBtn').addEventListener('click', openPrinter);
+$('#printClose').addEventListener('click', () => $('#printer').close());
+$('#sizes').addEventListener('click', e => { const n = +e.target.closest('[data-n]')?.dataset.n; if (n && n <= photos.length) { pSize = n; picked = picked.slice(0, n); drawPrinter(); } });
+$('#frames').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) { pFrame = FRAMES[+b.dataset.f]; drawPrinter(); } });
+$('#pick').addEventListener('click', e => {
+  const n = e.target.closest('[data-p]')?.dataset.p;
+  if (!n) return;
+  if (picked.includes(n)) picked = picked.filter(p => p !== n);
+  else { if (picked.length >= pSize) picked.shift(); picked.push(n); }
+  drawPrinter();
+});
+$('#printSave').addEventListener('click', () => $('#printCv').toBlob(b => save(b, `dispocam-${pFrame.id}-${pSize}.jpg`), 'image/jpeg', 0.92));
 
 const offline = () => msg('Can’t reach the camera server. Check you’re on the event Wi-Fi.', 1);
 async function load() { try { photos = await (await fetch('/api/photos', { headers: H })).json(); render(); } catch { offline(); } }

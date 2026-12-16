@@ -12,9 +12,9 @@
   /* Darkroom under a safelight */
   body { background: conic-gradient(rgb(255 255 255 / .03) 25%, transparent 0 50%, rgb(255 255 255 / .03) 0 75%, transparent 0) 0 0 / 4px 4px, linear-gradient(180deg, var(--night), #172a74); }
   /* Running gallery: lanes of prints that scroll sideways forever, alternate lanes the other way */
-  #wall { flex-direction: column; justify-content: center; gap: 24px; padding: 40px 0; }
-  .lane { overflow: hidden; padding: 12px 0; }
-  .track { display: flex; gap: 24px; width: max-content; animation: run var(--dur) linear infinite; animation-delay: var(--delay); }
+  #wall { flex-direction: column; justify-content: center; gap: 16px; padding: 16px 0; }
+  .lane { overflow: hidden; padding: 8px 0; }
+  .track { display: flex; gap: 16px; width: max-content; animation: run var(--dur) linear infinite; animation-delay: var(--delay); }
   .lane:nth-child(even) .track { animation-direction: reverse; }
   .lane:hover .track { animation-play-state: paused; }   /* so the crew can click a print to delete it */
   @keyframes run { to { transform: translateX(-50%); } }
@@ -23,6 +23,7 @@
   .tile img, .tile canvas { display: block; width: 100%; height: 100%; object-fit: cover; background: #1a0f12; image-rendering: auto; }
   .tile canvas { position: absolute; inset: 8px 8px 32px; width: calc(100% - 16px); height: calc(100% - 40px); }
   .tile.new { --bezel: var(--lcd); }
+  #wall.compact .time { display: none; }   /* small prints on a 720p screen: number only, the time won't fit */
   .tile.in { animation: drop .5s steps(5) both; }
   @keyframes drop { from { transform: translateY(-24px); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .tile.in { animation: none; } }
@@ -104,26 +105,28 @@ function pixelDraw(cv, img, block, maxW, maxH) {
   ctx.drawImage(small, 0, 0, small.width, small.height, 0, 0, cv.width, cv.height);
 }
 
-/* Running gallery: photos dealt newest first into 1–3 lanes. Each lane repeats its prints until one copy is wider
+/* Running gallery: photos dealt newest first into 4 lanes. Each lane repeats its prints until one copy is wider
    than the screen, then holds two copies and slides by half, so the loop never shows a seam */
-const GAP = 24, SPEED = 60, T0 = performance.now();   // SPEED in px per second
+const GAP = 16, SPEED = 60, T0 = performance.now();   // SPEED in px per second
 let fresh = new Set(), justIn = new Set();   // fresh: marked New for a minute; justIn: develops once
 const print = ([n, i]) => `<div class="tile print notch${fresh.has(n) ? ' new' : ''}${justIn.has(n) ? ' in' : ''}" data-name="${n}" title="Frame ${pad(i + 1)}">
     <img src="/uploads/${n}" alt="Frame ${pad(i + 1)}${shotAt(n) ? ', shot at ' + shotAt(n) : ''}">
-    <span class="absolute inset-x-2 bottom-1 flex justify-between font-label text-sm text-navy"><span>${pad(i + 1)}</span><span class="text-navy/60">${shotAt(n)}</span></span>
+    <span class="absolute inset-x-2 bottom-1 flex justify-between font-label text-sm text-navy"><span>${pad(i + 1)}</span><span class="time text-navy/60">${shotAt(n)}</span></span>
     ${fresh.has(n) ? '<span class="lcd absolute -top-3 left-3 px-2 py-0.5 font-pixel text-base text-flash">New</span>' : ''}</div>`;
 function renderWall() {
   $('#count').textContent = pad(photos.length);
   $('#empty').style.display = photos.length ? 'none' : '';
   $('#wall').style.display = photos.length ? 'flex' : '';
   if (!photos.length) return;
-  const W = $('main').clientWidth, H = $('main').clientHeight - 80;
-  const lanes = Math.min(photos.length < 4 ? 1 : photos.length < 9 ? 2 : 3, Math.max(1, Math.floor((H + GAP) / 240)));
-  const s = Math.floor((H - GAP * (lanes - 1)) / lanes) - 24 - 40;   // image side: lane height minus lane padding and print border
+  const W = $('main').clientWidth, H = $('main').clientHeight - 32;
+  const lanes = 4;
+  const s = Math.floor((H - GAP * (lanes - 1)) / lanes) - 16 - 40;   // image side: lane height minus lane padding and print border
   const newest = photos.map((n, i) => [n, i]).reverse();
   $('#wall').style.setProperty('--s', s + 'px');
+  $('#wall').classList.toggle('compact', s < 150);
   $('#wall').innerHTML = Array.from({ length: lanes }, (_, l) => {
     let row = newest.filter((_, k) => k % lanes === l);
+    if (!row.length) row = [newest[(l + 1) % newest.length]];   // fewer photos than lanes: borrow one so no lane is empty
     const copy = () => row.length * (s + 16 + GAP);
     const one = row.slice(); while (copy() < W) row = row.concat(one);
     const dur = copy() / SPEED;
