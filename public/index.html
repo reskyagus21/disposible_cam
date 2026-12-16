@@ -7,6 +7,11 @@
 <title>Disposable Camera</title>
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<!-- Opened from the home screen it runs without the browser bars (the only way to go full screen on iPhone) -->
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dispocam">
 <link href="/tailwind.css" rel="stylesheet">
 <link href="/theme.css" rel="stylesheet">
 <script src="/film.js"></script>
@@ -15,9 +20,9 @@
 <main class="mx-auto max-w-2xl px-5 pb-16 sm:px-8">
 
   <header class="flex items-center justify-between gap-4 py-4">
-    <img src="/img/logo.png" alt="max+" class="h-12 w-auto sm:h-16">
-    <div class="lcd flex items-baseline gap-2 px-4 py-3">
-      <span id="left" class="text-4xl leading-none">10</span><span class="font-pixel text-sm opacity-80">frames left</span>
+    <img src="/img/logo.png" alt="max+" class="h-6 w-auto sm:h-8">
+    <div class="lcd flex items-baseline gap-1.5 px-3 py-1.5">
+      <span id="left" class="text-xl leading-none">10</span><span class="font-pixel text-xs opacity-80">frames left</span>
     </div>
   </header>
 
@@ -33,24 +38,36 @@
         <img src="/img/mascot.gif" alt="" class="sprite w-20">
         <p id="vfText" class="max-w-[28ch] text-lg leading-snug text-cream">Opening the camera…</p>
       </div>
+      <p id="filmToast" class="lcd pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 whitespace-nowrap px-3 py-1.5 font-pixel text-lg opacity-0" aria-hidden="true"></p>
       <div id="shotFlash" class="pointer-events-none absolute inset-0 bg-cream opacity-0"></div>
-      <button id="flip" aria-label="Switch camera" class="orb absolute right-3 top-3 h-11 px-3 text-sm">
+      <button id="flash" aria-label="Flash" aria-pressed="false" class="orb absolute left-3 top-3 h-11 w-11">
+        <svg viewBox="0 0 7 10" class="h-5 w-4" shape-rendering="crispEdges" aria-hidden="true" fill="currentColor"><path d="M3 0h4v1H3zM2 1h4v1H2zM2 2h3v1H2zM1 3h3v1H1zM0 4h7v1H0zM2 5h4v1H2zM3 6h3v1H3zM3 7h2v1H3zM2 8h2v1H2zM2 9h1v1H2z"/></svg>
+      </button>
+      <button id="flip" aria-label="Switch camera" class="orb absolute right-3 top-3 h-11 w-11">
         <svg viewBox="0 0 12 10" class="h-5 w-6" shape-rendering="crispEdges" aria-hidden="true" fill="currentColor"><path d="M4 0h4v1H4zM0 1h12v1H0zM0 2h1v7H0zM11 2h1v7h-1zM0 9h12v1H0zM4 3h4v1H4zM8 4h1v1H8zM7 5h3v1H7zM2 5h3v1H2zM3 6h1v1H3zM4 7h4v1H4z"/></svg>
-        <span>Flip</span>
       </button>
     </div>
-    <div class="lcd mt-5 flex items-center gap-1 p-1" role="group" aria-label="Film">
-      <button id="prevFilm" class="lcd-btn" aria-label="Previous film"><svg viewBox="0 0 4 7" class="h-4 w-3" shape-rendering="crispEdges" aria-hidden="true" fill="currentColor"><path d="M3 0h1v7H3zM2 1h1v5H2zM1 2h1v3H1zM0 3h1v1H0z"/></svg></button>
-      <div class="min-w-0 flex-1 text-center leading-tight">
-        <span class="block font-pixel text-xs opacity-70">Film <span id="filmNo">1/5</span></span>
-        <span id="filmName" aria-live="polite" class="block font-pixel text-xl font-semibold">Sunny 200</span>
+    <!-- Top plate of a disposable: frame counter, round shutter button in the middle, film-advance wheel -->
+    <div class="mt-5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
+      <div class="flex flex-col items-center gap-1 justify-self-start" aria-hidden="true">
+        <span id="counter" class="counter notch px-2 py-1 font-label text-2xl leading-none">10</span>
+        <span class="font-label text-[11px] text-navy/70">Frames</span>
       </div>
-      <button id="nextFilm" class="lcd-btn" aria-label="Next film"><svg viewBox="0 0 4 7" class="h-4 w-3" shape-rendering="crispEdges" aria-hidden="true" fill="currentColor"><path d="M0 0h1v7H0zM1 1h1v5H1zM2 2h1v3H2zM3 3h1v1H3z"/></svg></button>
+      <button id="shoot" class="shutter">
+        <svg viewBox="0 0 20 20" shape-rendering="crispEdges" aria-hidden="true">
+          <path fill="var(--navy)" d="M7 0h6v1H7zM5 1h10v1H5zM3 2h14v1H3zM2 3h16v1H2zM2 4h16v1H2zM1 5h18v1H1zM1 6h18v1H1zM0 7h20v1H0zM0 8h20v1H0zM0 9h20v1H0zM0 10h20v1H0zM0 11h20v1H0zM0 12h20v1H0zM1 13h18v1H1zM1 14h18v1H1zM2 15h16v1H2zM2 16h16v1H2zM3 17h14v1H3zM5 18h10v1H5zM7 19h6v1H7z"/>
+          <path fill="#c4c9d8" d="M7 1h6v1H7zM5 2h10v1H5zM4 3h12v1H4zM3 4h14v1H3zM2 5h16v1H2zM2 6h16v1H2zM1 7h18v1H1zM1 8h18v1H1zM1 9h18v1H1zM1 10h18v1H1zM1 11h18v1H1zM1 12h18v1H1zM2 13h16v1H2zM2 14h16v1H2zM3 15h14v1H3zM4 16h12v1H4zM5 17h10v1H5zM7 18h6v1H7z"/>
+          <path fill="#0e1226" d="M6 4h8v1H6zM5 5h10v1H5zM4 6h12v1H4zM4 7h12v1H4zM3 8h14v1H3zM3 9h14v1H3zM3 10h14v1H3zM3 11h14v1H3zM3 12h14v1H3zM4 13h12v1H4zM4 14h12v1H4zM5 15h10v1H5zM6 16h8v1H6z"/>
+          <g class="cap"><path class="cap-lo" d="M7 4h6v1H7zM5 5h10v1H5zM5 6h10v1H5zM4 7h12v1H4zM4 8h12v1H4zM4 9h12v1H4zM4 10h12v1H4zM4 11h12v1H4zM4 12h12v1H4zM5 13h10v1H5zM5 14h10v1H5zM7 15h6v1H7z"/><path class="cap-body" d="M7 3h6v1H7zM5 4h10v1H5zM5 5h10v1H5zM4 6h12v1H4zM4 7h12v1H4zM4 8h12v1H4zM4 9h12v1H4zM4 10h12v1H4zM4 11h12v1H4zM5 12h10v1H5zM5 13h10v1H5zM7 14h6v1H7z"/><path class="cap-hi" d="M7 4h2v1H7zM6 5h4v1H6zM6 6h4v1H6zM6 7h4v1H6zM7 8h2v1H7z"/></g>
+        </svg>
+        <span id="shootText" class="font-label text-xs">Take photo</span>
+      </button>
+      <div class="flex w-full flex-col items-center gap-1 justify-self-end">
+        <div id="wheel" class="wheel notch relative flex h-14 w-full max-w-[160px] items-center justify-between px-1 font-label text-sm text-cream/80" role="slider" tabindex="0" aria-label="Film, turn the wheel to change"
+          aria-valuemin="1" aria-valuemax="5" aria-valuenow="1"><span aria-hidden="true">◂</span><span aria-hidden="true">▸</span></div>
+        <span id="filmName" class="max-w-full text-center leading-tight font-label text-[11px] text-navy/70">Daylight 400</span>
+      </div>
     </div>
-    <button id="shoot" class="gel mt-4 w-full py-4 text-lg">
-      <svg viewBox="0 0 8 6" class="h-5 w-6" shape-rendering="crispEdges" aria-hidden="true" fill="currentColor" fill-rule="evenodd"><path d="M2 0h3v1H2zM0 1h8v5H0zM3 2h2v2H3z"/></svg>
-      <span id="shootText">Take photo</span>
-    </button>
     <p class="mt-4 text-center text-sm text-navy/70">No camera?
       <input id="file" type="file" accept="image/*" multiple class="sr-only">
       <label for="file" class="cursor-pointer text-navy underline underline-offset-4 hover:text-aqua">Upload from your gallery</label>
@@ -72,6 +89,8 @@
     </div>
   </section>
 </main>
+<!-- Selfie flash: the front camera has no light, so the screen turns white for the shot -->
+<div id="screenFlash" class="pointer-events-none fixed inset-0 z-50 hidden bg-white"></div>
 
 <script>
 const MAX = 10, $ = s => document.querySelector(s);
@@ -92,7 +111,7 @@ function msg(text, err) {
 
 function render() {
   const left = MAX - photos.length, full = left <= 0;
-  $('#left').textContent = String(left).padStart(2, '0');
+  $('#left').textContent = $('#counter').textContent = String(Math.max(0, left)).padStart(2, '0');
   $('#shoot').setAttribute('aria-disabled', full || busy);
   $('#shootText').textContent = full ? 'Your roll is full' : busy ? 'Developing…' : 'Take photo';
   $('#file').disabled = full;
@@ -102,7 +121,7 @@ function render() {
       <button onclick="del('${photos[i]}', ${i})" aria-label="Delete frame ${pad(i)}" class="orb absolute right-1.5 top-1.5 h-8 w-8">${X}</button>
     </figure>` : `
     <div class="grid aspect-square place-items-center bg-dark font-label text-2xl text-lcd/30">${pad(i)}</div>`}
-    <span class="film-label mt-1 block text-[10px]">${pad(i)}</span></li>`).join('');
+    <span class="film-label mt-1 block text-[11px]">${pad(i)}</span></li>`).join('');
 }
 
 const offline = () => msg('Can’t reach the camera server. Check you’re on the event Wi-Fi.', 1);
@@ -142,7 +161,8 @@ async function del(name, i) {
 
 /* Live camera */
 const video = $('#video'), vf = $('#vf');
-let stream = null, facing = 'environment', film = FILMS[0];
+const wheel = $('#wheel');
+let stream = null, facing = 'environment', film = FILMS[0], flashOn = false, firing = false;
 const stamp = $('#stamp');
 stamp.textContent = stampText();
 
@@ -159,11 +179,35 @@ function setFilm(f) {
   $('#leak').style.background = leakCss(f.leak);
   $('#vig').style.background = f.vignette ? `radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / ${f.vignette}) 100%)` : '';
   $('#filmName').textContent = f.name;
-  $('#filmNo').textContent = `${FILMS.indexOf(f) + 1}/${FILMS.length}`;
+  wheel.setAttribute('aria-valuenow', FILMS.indexOf(f) + 1);
+  wheel.setAttribute('aria-valuetext', f.name);
 }
 const stepFilm = d => setFilm(FILMS[(FILMS.indexOf(film) + d + FILMS.length) % FILMS.length]);
-$('#prevFilm').addEventListener('click', () => stepFilm(-1));
-$('#nextFilm').addEventListener('click', () => stepFilm(1));
+// The film wheel: drag it sideways (one film per STEP px) or tap it for the next film; the ridges follow the thumb
+const STEP = 36;
+let wheelOff = 0, drag = null;
+const turnWheel = px => { wheelOff += px; wheel.style.setProperty('--off', wheelOff + 'px'); };
+function pickFilm(d) {
+  stepFilm(d);
+  const t = $('#filmToast');
+  t.textContent = film.name;
+  t.getAnimations().forEach(a => a.cancel());
+  t.animate([{ opacity: 1 }, { opacity: 1, offset: .7 }, { opacity: 0 }], { duration: 1400, easing: 'steps(6)' });
+  navigator.vibrate?.(8);   // a ratchet click on phones that can
+}
+wheel.addEventListener('pointerdown', e => { drag = { x: e.clientX, acc: 0, moved: false }; try { wheel.setPointerCapture(e.pointerId); } catch {} });
+wheel.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x; drag.x = e.clientX; drag.acc += dx;
+  if (Math.abs(dx)) { drag.moved = true; turnWheel(dx); }
+  while (Math.abs(drag.acc) >= STEP) { const d = Math.sign(drag.acc); drag.acc -= d * STEP; pickFilm(d); }
+});
+wheel.addEventListener('pointerup', () => { if (drag && !drag.moved) { turnWheel(STEP); pickFilm(1); } drag = null; });
+wheel.addEventListener('pointercancel', () => drag = null);
+wheel.addEventListener('keydown', e => {
+  const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+  if (d) { e.preventDefault(); turnWheel(d * STEP); pickFilm(d); }
+});
 setFilm(film);
 
 async function startCam() {
@@ -181,6 +225,23 @@ async function startCam() {
   }
 }
 
+$('#flash').addEventListener('click', () => {
+  flashOn = !flashOn;
+  $('#flash').setAttribute('aria-pressed', flashOn);
+});
+// Fire the flash before the frame is grabbed; returns a function that turns it off again
+async function fireFlash() {
+  const sleep = ms => new Promise(r => setTimeout(r, ms)), track = stream.getVideoTracks()[0];
+  if (track.getCapabilities?.().torch) {        // back camera with a torch (most Android phones)
+    await track.applyConstraints({ advanced: [{ torch: true }] }).catch(() => {});
+    await sleep(400);                           // let the exposure settle under the light
+    return () => track.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {});
+  }
+  $('#screenFlash').classList.remove('hidden');   // front camera or no torch: a white screen lights the face
+  await sleep(300);
+  return () => $('#screenFlash').classList.add('hidden');
+}
+
 async function shoot() {
   if (busy || photos.length >= MAX) return;
   if (!stream || !video.videoWidth) return msg('The camera isn’t ready yet.', 1);
@@ -192,7 +253,12 @@ async function shoot() {
   const c = document.createElement('canvas'), ctx = c.getContext('2d', { willReadFrequently: true });
   c.width = W; c.height = H;
   if (facing === 'user') { ctx.translate(W, 0); ctx.scale(-1, 1); }
+  let flashOff = () => {};
+  if (flashOn) { if (firing) return; firing = true; flashOff = await fireFlash(); }   // no double shot while the flash is up
   ctx.drawImage(video, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, W, H);
+  flashOff(); firing = false;
+  // wind on to the next frame, like thumbing the wheel
+  wheel.classList.remove('winding'); void wheel.offsetWidth; wheel.classList.add('winding');
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   $('#shotFlash').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, easing: 'steps(4)' });
 
@@ -224,6 +290,10 @@ async function shoot() {
 }
 
 $('#shoot').addEventListener('click', shoot);
+// Phones: go full screen on the first touch (browsers only allow it after a tap). iPhone Safari has no fullscreen for pages; it's a no-op there.
+const installed = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+if (matchMedia('(pointer: coarse)').matches && !installed && document.documentElement.requestFullscreen)
+  addEventListener('pointerdown', () => document.fullscreenElement || document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}), { once: true });
 $('#flip').addEventListener('click', () => { facing = facing === 'user' ? 'environment' : 'user'; startCam(); });
 document.addEventListener('visibilitychange', () => {   // free the camera while the tab is in the background
   if (document.hidden) { stream?.getTracks().forEach(t => t.stop()); stream = null; } else startCam();

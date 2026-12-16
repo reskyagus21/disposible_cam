@@ -11,10 +11,16 @@
 <style>
   /* Darkroom under a safelight */
   body { background: conic-gradient(rgb(255 255 255 / .03) 25%, transparent 0 50%, rgb(255 255 255 / .03) 0 75%, transparent 0) 0 0 / 4px 4px, linear-gradient(180deg, var(--night), #172a74); }
-  /* Gallery wall: square prints, tile size set from the photo count so the page always fits */
-  #wall { grid-template-columns: repeat(var(--cols), var(--tile)); grid-auto-rows: var(--tile); gap: 24px; place-content: center; }
-  .tile { position: relative; padding: 8px 8px 32px; cursor: pointer; }
-  .tile img, .tile canvas { display: block; width: 100%; height: 100%; object-fit: cover; background: var(--ink); image-rendering: auto; }
+  /* Running gallery: lanes of prints that scroll sideways forever, alternate lanes the other way */
+  #wall { flex-direction: column; justify-content: center; gap: 24px; padding: 40px 0; }
+  .lane { overflow: hidden; padding: 12px 0; }
+  .track { display: flex; gap: 24px; width: max-content; animation: run var(--dur) linear infinite; animation-delay: var(--delay); }
+  .lane:nth-child(even) .track { animation-direction: reverse; }
+  .lane:hover .track { animation-play-state: paused; }   /* so the crew can click a print to delete it */
+  @keyframes run { to { transform: translateX(-50%); } }
+  @media (prefers-reduced-motion: reduce) { .track { animation: none; } }
+  .tile { position: relative; flex: none; width: calc(var(--s) + 16px); height: calc(var(--s) + 40px); padding: 8px 8px 32px; cursor: pointer; }
+  .tile img, .tile canvas { display: block; width: 100%; height: 100%; object-fit: cover; background: #1a0f12; image-rendering: auto; }
   .tile canvas { position: absolute; inset: 8px 8px 32px; width: calc(100% - 16px); height: calc(100% - 40px); }
   .tile.new { --bezel: var(--lcd); }
   .tile.in { animation: drop .5s steps(5) both; }
@@ -24,24 +30,23 @@
 </head>
 <body class="flex h-screen flex-col overflow-hidden antialiased">
 
-<header class="chrome-bar relative z-20 flex items-center gap-6 px-8 py-4">
-  <img src="/img/logo.png" alt="max+" class="h-16 w-auto">
-  <h1 class="whitespace-nowrap font-pixel text-[clamp(32px,3vw,48px)] font-bold leading-none"><span class="chrome">Disposable Camera</span></h1>
-  <img src="/img/mascot.gif" alt="" class="sprite h-16 w-16"><svg viewBox="0 0 7 7" class="h-6 w-6 -ml-4 -mt-10 text-pink" shape-rendering="crispEdges" aria-hidden="true" fill="currentColor"><path d="M3 0h1v2H3zM3 5h1v2H3zM0 3h2v1H0zM5 3h2v1H5zM2 2h3v3H2z"/></svg>
-  <div class="ml-auto flex items-stretch gap-5">
-    <div class="lcd flex items-baseline gap-3 px-5 py-3">
-      <span class="whitespace-nowrap font-pixel text-lg opacity-80">Next pick</span><b id="timer" class="text-3xl font-normal">10:00</b>
+<header class="chrome-bar relative z-20 flex items-center gap-4 px-6 py-2">
+  <img src="/img/logo.png" alt="max+" class="h-10 w-auto">
+  <h1 class="whitespace-nowrap font-pixel text-[clamp(22px,2vw,30px)] font-bold leading-none"><span class="chrome">Disposable Camera</span></h1>
+  <img src="/img/mascot.gif" alt="" class="sprite h-10 w-10"><svg viewBox="0 0 7 7" class="h-4 w-4 -ml-3 -mt-6 text-pink" shape-rendering="crispEdges" aria-hidden="true" fill="currentColor"><path d="M3 0h1v2H3zM3 5h1v2H3zM0 3h2v1H0zM5 3h2v1H5zM2 2h3v3H2z"/></svg>
+  <div class="ml-auto flex items-stretch gap-3">
+    <div class="lcd flex items-baseline gap-2 px-3 py-1.5">
+      <span class="whitespace-nowrap font-pixel text-sm opacity-80">Next pick</span><b id="timer" class="text-xl font-normal">10:00</b>
     </div>
-    <div class="lcd flex items-baseline gap-3 px-5 py-3">
-      <span class="whitespace-nowrap font-pixel text-lg opacity-80">Frames</span><b id="count" class="text-3xl font-normal">00</b>
+    <div class="lcd flex items-baseline gap-2 px-3 py-1.5">
+      <span class="whitespace-nowrap font-pixel text-sm opacity-80">Frames</span><b id="count" class="text-xl font-normal">00</b>
     </div>
   </div>
 </header>
 
 <main class="relative min-h-0 flex-1">
-  <!-- Gallery: every photo as a print, newest first; pages turn when they don't all fit -->
-  <ol id="wall" class="absolute inset-0 hidden p-10" aria-label="All photos"></ol>
-  <p id="pageNo" class="lcd absolute bottom-4 right-6 hidden px-3 py-1 text-sm"></p>
+  <!-- Running gallery: every photo as a print, newest first, scrolling in lanes -->
+  <div id="wall" class="absolute inset-0 hidden" aria-label="All photos"></div>
   <div id="empty" class="absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
     <img src="/img/mascot.gif" alt="" class="sprite w-48">
     <p class="mt-8 font-pixel text-6xl font-bold"><span class="chrome-light">Waiting for the first photo</span></p>
@@ -99,41 +104,31 @@ function pixelDraw(cv, img, block, maxW, maxH) {
   ctx.drawImage(small, 0, 0, small.width, small.height, 0, 0, cv.width, cv.height);
 }
 
-/* Gallery wall: newest first. The tile size comes from the screen and the count, never smaller than MIN;
-   when the photos don't fit at MIN, they're split into pages that turn every PAGE ms */
-const MIN = 200, GAP = 24, PAD = 80, CAPTION = 24, PAGE = 12000;
-let page = 0, pageTimer, fresh = new Set(), justIn = new Set();   // fresh: marked New for a minute; justIn: develops once
-function fit(n) {
-  const W = $('main').clientWidth - PAD, H = $('main').clientHeight - PAD;
-  let best = { cols: 1, tile: 0 };
-  for (let c = 1; c <= n; c++) {
-    const rows = Math.ceil(n / c), tile = Math.floor(Math.min((W - GAP * (c - 1)) / c, (H - GAP * (rows - 1)) / rows - CAPTION));
-    if (tile > best.tile) best = { cols: c, tile };
-  }
-  return best;
-}
-function perPage() {   // how many prints fit at the minimum size
-  const W = $('main').clientWidth - PAD, H = $('main').clientHeight - PAD;
-  return Math.max(1, Math.floor((W + GAP) / (MIN + GAP)) * Math.floor((H + GAP) / (MIN + CAPTION + GAP)));
-}
+/* Running gallery: photos dealt newest first into 1–3 lanes. Each lane repeats its prints until one copy is wider
+   than the screen, then holds two copies and slides by half, so the loop never shows a seam */
+const GAP = 24, SPEED = 60, T0 = performance.now();   // SPEED in px per second
+let fresh = new Set(), justIn = new Set();   // fresh: marked New for a minute; justIn: develops once
+const print = ([n, i]) => `<div class="tile print notch${fresh.has(n) ? ' new' : ''}${justIn.has(n) ? ' in' : ''}" data-name="${n}" title="Frame ${pad(i + 1)}">
+    <img src="/uploads/${n}" alt="Frame ${pad(i + 1)}${shotAt(n) ? ', shot at ' + shotAt(n) : ''}">
+    <span class="absolute inset-x-2 bottom-1 flex justify-between font-label text-sm text-navy"><span>${pad(i + 1)}</span><span class="text-navy/60">${shotAt(n)}</span></span>
+    ${fresh.has(n) ? '<span class="lcd absolute -top-3 left-3 px-2 py-0.5 font-pixel text-base text-flash">New</span>' : ''}</div>`;
 function renderWall() {
   $('#count').textContent = pad(photos.length);
   $('#empty').style.display = photos.length ? 'none' : '';
-  $('#wall').style.display = photos.length ? 'grid' : '';
-  const per = perPage(), pages = Math.max(1, Math.ceil(photos.length / per));
-  page = Math.min(page, pages - 1);
-  const newest = photos.map((n, i) => [n, i]).reverse().slice(page * per, page * per + per);
-  const { cols, tile } = fit(newest.length);
-  $('#wall').style.setProperty('--cols', cols);
-  $('#wall').style.setProperty('--tile', tile + 'px');
-  $('#wall').innerHTML = newest.map(([n, i]) => `<li class="tile print notch${fresh.has(n) ? ' new' : ''}${justIn.has(n) ? ' in' : ''}" data-name="${n}" title="Frame ${pad(i + 1)}">
-    <img src="/uploads/${n}" alt="Frame ${pad(i + 1)}${shotAt(n) ? ', shot at ' + shotAt(n) : ''}">
-    <span class="absolute inset-x-2 bottom-1 flex justify-between font-label text-sm text-navy"><span>${pad(i + 1)}</span><span class="text-navy/60">${shotAt(n)}</span></span>
-    ${fresh.has(n) ? '<span class="lcd absolute -top-3 left-3 px-2 py-0.5 font-pixel text-base text-flash">New</span>' : ''}</li>`).join('');
-  $('#pageNo').classList.toggle('hidden', pages < 2);
-  $('#pageNo').textContent = `Page ${page + 1}/${pages}`;
-  clearTimeout(pageTimer);
-  if (pages > 1) pageTimer = setTimeout(() => { page = (page + 1) % pages; renderWall(); }, PAGE);
+  $('#wall').style.display = photos.length ? 'flex' : '';
+  if (!photos.length) return;
+  const W = $('main').clientWidth, H = $('main').clientHeight - 80;
+  const lanes = Math.min(photos.length < 4 ? 1 : photos.length < 9 ? 2 : 3, Math.max(1, Math.floor((H + GAP) / 240)));
+  const s = Math.floor((H - GAP * (lanes - 1)) / lanes) - 24 - 40;   // image side: lane height minus lane padding and print border
+  const newest = photos.map((n, i) => [n, i]).reverse();
+  $('#wall').style.setProperty('--s', s + 'px');
+  $('#wall').innerHTML = Array.from({ length: lanes }, (_, l) => {
+    let row = newest.filter((_, k) => k % lanes === l);
+    const copy = () => row.length * (s + 16 + GAP);
+    const one = row.slice(); while (copy() < W) row = row.concat(one);
+    const dur = copy() / SPEED;
+    return `<div class="lane"><div class="track" style="--dur:${dur}s;--delay:${-((performance.now() - T0) / 1000 % dur)}s">${row.concat(row).map(print).join('')}</div></div>`;
+  }).join('');
   if (!calm) $('#wall').querySelectorAll('.tile.in').forEach(develop);
   justIn.clear();
 }
@@ -162,9 +157,8 @@ async function refresh() {
     if (d.join() === sig) return;
     const first = !sig, added = d.filter(n => !photos.includes(n));
     sig = d.join(); photos = d;
-    if (!first && added.length) {   // new shots: back to page 1, marked "New" for a minute
-      page = 0;
-      added.forEach(n => { fresh.add(n); justIn.add(n); setTimeout(() => { fresh.delete(n); document.querySelector(`.tile[data-name="${n}"]`)?.classList.remove('new'); document.querySelector(`.tile[data-name="${n}"] .lcd`)?.remove(); }, 60000); });
+    if (!first && added.length) {   // new shots are marked "New" for a minute
+      added.forEach(n => { fresh.add(n); justIn.add(n); setTimeout(() => { fresh.delete(n); document.querySelectorAll(`.tile[data-name="${n}"]`).forEach(t => { t.classList.remove('new'); t.querySelector('.lcd')?.remove(); }); }, 60000); });
     }
     renderWall();
   } catch {}

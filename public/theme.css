@@ -39,16 +39,34 @@ img.sprite, .sprite img { image-rendering: pixelated; }
 .gel:hover { background: #e02a3d; }
 .orb:hover { background: #fff; }
 .gel:active { transform: translateY(4px); box-shadow: inset 0 4px 0 var(--gel-lo), var(--n), 0 4px 0 var(--navy); }
+.orb[aria-pressed="true"] { background: var(--flash); }
 .orb:active { transform: translateY(2px); box-shadow: inset 4px 4px 0 #b8bdcf, var(--n), 0 4px 0 var(--navy); }
 .gel[aria-disabled="true"] { background: #8a8fa3; box-shadow: inset 0 4px 0 #aab0c2, inset 0 -4px 0 #5f6478, var(--n), 0 8px 0 var(--navy); cursor: not-allowed; transform: none; }
 
 /* Backlit digicam LCD for counts and the timer */
+/* Disposable top plate: round shutter that sinks one pixel, ridged film-advance wheel, frame counter window */
+.shutter { display: inline-flex; flex-direction: column; align-items: center; gap: 6px; color: var(--navy); cursor: pointer; }
+.shutter svg { width: 100px; height: 100px; }
+.shutter .cap-lo { fill: var(--gel-lo); }
+.shutter .cap-body { fill: var(--gel); }
+.shutter .cap-hi { fill: var(--gel-hi); }
+.shutter .cap { transition: transform 60ms steps(1); }
+.shutter:active .cap { transform: translateY(1px); }
+.shutter[aria-disabled="true"] { cursor: not-allowed; color: #5f6478; }
+.shutter[aria-disabled="true"] .cap-lo { fill: #5f6478; }
+.shutter[aria-disabled="true"] .cap-body { fill: #8a8fa3; }
+.shutter[aria-disabled="true"] .cap-hi { fill: #aab0c2; }
+.shutter[aria-disabled="true"]:active .cap { transform: none; }
+.wheel { background: linear-gradient(90deg, rgb(0 0 0 / .45) 0 10%, rgb(0 0 0 / .2) 10% 22%, transparent 22% 78%, rgb(0 0 0 / .2) 78% 90%, rgb(0 0 0 / .45) 90%),
+  repeating-linear-gradient(90deg, #2a2f44 0 8px, #6b7290 8px 12px, #3a4058 12px 16px);
+  background-position: 0 0, var(--off, 0px) 0; cursor: ew-resize; touch-action: pan-y; user-select: none; }
+.wheel.winding { animation: wind .7s steps(14); }
+@keyframes wind { from { background-position: 0 0, var(--off, 0px) 0; } to { background-position: 0 0, calc(var(--off, 0px) + 56px) 0; } }
+@media (prefers-reduced-motion: reduce) { .wheel.winding { animation: none; } }
+.counter { background: #1a0f12; color: var(--cream); font-variant-numeric: tabular-nums; }
 .lcd { background: #0f2c3c; color: var(--lcd); font-family: 'Silkscreen', monospace; font-variant-numeric: tabular-nums; box-shadow: inset 4px 4px 0 #071a24, var(--n); }
 .lcd.font-pixel { font-family: 'Pixelify Sans', sans-serif; }
 /* Arrow keys on the LCD menu: a pixel cursor that lights up */
-.lcd-btn { display: grid; place-items: center; width: 44px; height: 44px; color: var(--lcd); cursor: pointer; }
-.lcd-btn:hover { background: rgb(143 240 255 / .12); }
-.lcd-btn:active { background: var(--lcd); color: var(--night); }
 
 /* Pixel window for the screen's hidden controls */
 .bubble { background: var(--silver); color: var(--navy); box-shadow: inset 4px 4px 0 var(--hi), inset -4px -4px 0 var(--lo), var(--n); }
