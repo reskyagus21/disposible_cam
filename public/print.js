@@ -190,9 +190,13 @@ const DECOR = {
     const t = Math.max(2, Math.round(U / 5));
     ctx.fillStyle = C.navy;
     for (let i = 0; i < 5; i++) ctx.fillRect(2 * U, 2 * U + i * 1.2 * U, W - 4 * U, t);
-    const px = 0.45 * U;
-    for (let x = 4 * U, i = 0; x < W - 6 * U; x += 7 * U, i++)
-      icon(ctx, i % 4 === 3 ? 'star' : 'note', x, 1.4 * U + [2, 0.6, 3, 1.4, 2.4][i % 5] * U, px, i % 2 ? C.pink : C.navy);
+    const px = 0.45 * U, step = 0.6 * U;   // step: line to space; staff position k = 0 top line ... 8 bottom line
+    for (let x = 4 * U, i = 0; x < W - 6 * U; x += 7 * U, i++) {
+      const star = i % 4 === 3, k = star ? 4 : [7, 4, 8, 5, 6, 3][i % 6];
+      const mid = 2 * U + k * step + t / 2;            // centre of that line or space
+      // a note's heads are its bottom two pixel rows (centre 6px down); a star centres on its middle row
+      icon(ctx, star ? 'star' : 'note', x, mid - (star ? 3.5 : 6) * px, px, i % 2 ? C.pink : C.navy);
+    }
   },
   film() {},
   // desktop shortcuts down the left margin, a pixel scrollbar on the right

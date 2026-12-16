@@ -9,56 +9,40 @@
 <link href="/tailwind.css" rel="stylesheet">
 <link href="/theme.css" rel="stylesheet">
 <style>
-  /* Darkroom under a safelight */
-  body { background: conic-gradient(rgb(255 255 255 / .03) 25%, transparent 0 50%, rgb(255 255 255 / .03) 0 75%, transparent 0) 0 0 / 4px 4px, linear-gradient(180deg, var(--night), #172a74); }
+  /* The whole screen is an old wood-cabinet TV: the roll plays on curved glass, max+ is the maker's badge */
+  body { gap: 24px; padding: 24px; background: repeating-linear-gradient(180deg, #7a4a26 0 12px, #6a3f20 12px 16px, #835330 16px 28px, #714524 28px 32px);
+    box-shadow: inset 8px 8px 0 #a06a3c, inset -8px -8px 0 #3e2310; }
+  .tube { position: relative; flex: 1; min-width: 0; overflow: hidden; border-radius: 4% / 6%; background: var(--night);
+    box-shadow: 0 0 0 12px #262626, 0 0 0 20px #4a4a4a, 0 0 0 24px #1a0f12; margin: 24px; }
+  .glass { position: absolute; inset: 0; z-index: 20; pointer-events: none; border-radius: inherit;
+    background: repeating-linear-gradient(180deg, transparent 0 2px, rgb(0 0 0 / .18) 2px 4px),
+      radial-gradient(ellipse at 30% 15%, rgb(255 255 255 / .10), transparent 35%),
+      radial-gradient(ellipse at center, transparent 60%, rgb(0 0 0 / .6)); }
+  .side { width: clamp(168px, 11vw, 224px); display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 20px 16px;
+    background: #2b2b2b; box-shadow: inset 4px 4px 0 #1a1a1a, inset -4px -4px 0 #4a4a4a, 0 0 0 4px #1a0f12; }
+  .badge { width: 100%; padding: 12px; background: var(--silver); box-shadow: inset 4px 4px 0 var(--hi), inset -4px -4px 0 var(--lo), 0 0 0 4px #111; }
+  .knob { width: 52%; aspect-ratio: 1; border-radius: 50%; background: conic-gradient(#9aa1b8 0 10%, #dfe2ec 10% 45%, #9aa1b8 45% 60%, #dfe2ec 60%);
+    box-shadow: 0 0 0 4px #111, 0 6px 0 4px #000; position: relative; }
+  .knob::after { content: ''; position: absolute; left: 46%; top: 8%; width: 8%; height: 34%; background: #111; }
+  .knob + .knob { transform: rotate(120deg); }
+  .grille { flex: 1; width: 72%; min-height: 24px; background: repeating-linear-gradient(180deg, #111 0 4px, #3a3a3a 4px 8px); }
+  .led { width: 12px; height: 12px; background: var(--gel-hi); box-shadow: inset 4px 4px 0 #ffd0d5, 0 0 0 4px #111; }
   /* Pixel mosaic: the roll tiled edge to edge in 4 rows, grout lines between tiles */
   #wall { display: none; grid-template-rows: repeat(4, 1fr); grid-auto-flow: column dense; gap: 4px; padding: 4px; }
   .tile { position: relative; overflow: hidden; cursor: pointer; background: #1a0f12; }
   .tile img, .tile canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .tile:hover { outline: 4px solid var(--lcd); outline-offset: -4px; z-index: 1; }
-  /* The fresh shot plays on an old wood-cabinet TV: curved glass with scanlines, a knob panel on the right */
-  .tile.big { grid-row: 2 / span 2; grid-column: var(--c) / span 2; z-index: 2; display: flex; gap: 12px; padding: 16px; overflow: visible; cursor: pointer;
-    background: repeating-linear-gradient(180deg, #7a4a26 0 8px, #6a3f20 8px 12px, #835330 12px 20px);
-    box-shadow: inset 4px 4px 0 #a06a3c, inset -4px -4px 0 #3e2310, 0 0 0 4px #1a0f12, 0 12px 0 4px rgb(0 0 0 / .35); }
-  .tile.big:hover { outline: none; }
-  .tile.big:hover .scr { outline: 4px solid var(--lcd); }
-  .scr { position: relative; flex: 1; overflow: hidden; border-radius: 12% / 14%; background: #0b0f0c;
-    box-shadow: 0 0 0 8px #262626, 0 0 0 12px #4a4a4a; margin: 12px; }
-  .scr img, .scr canvas { border-radius: inherit; }
-  .scr::after { content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit;
-    background: repeating-linear-gradient(180deg, transparent 0 2px, rgb(0 0 0 / .22) 2px 4px),
-      radial-gradient(ellipse at 35% 25%, rgb(255 255 255 / .16), transparent 40%),
-      radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / .65)); }
-  .scr .lcd { z-index: 4; }
-  .panel { width: 18%; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 16px 8px;
-    background: #2b2b2b; box-shadow: inset 4px 4px 0 #1a1a1a, inset -4px -4px 0 #4a4a4a; }
-  .knob { width: 56%; aspect-ratio: 1; border-radius: 50%; background: conic-gradient(#9aa1b8 0 10%, #dfe2ec 10% 45%, #9aa1b8 45% 60%, #dfe2ec 60%);
-    box-shadow: 0 0 0 4px #111, 0 4px 0 4px #000; position: relative; }
-  .knob::after { content: ''; position: absolute; left: 46%; top: 8%; width: 8%; height: 34%; background: #111; }
-  .knob + .knob { transform: rotate(120deg); }
-  .grille { flex: 1; width: 64%; background: repeating-linear-gradient(180deg, #111 0 4px, #3a3a3a 4px 8px); }
-  .led { width: 12px; height: 12px; background: var(--gel-hi); box-shadow: inset 4px 4px 0 #ffd0d5, 0 0 0 4px #111; }
-  .tile.big .num { position: static; }
+  .tile.big { grid-row: 2 / span 2; grid-column: var(--c) / span 2; z-index: 2; outline: 4px solid var(--flash); outline-offset: -4px; }
   .tile .num { position: absolute; left: 8px; bottom: 8px; }
 </style>
 </head>
-<body class="flex h-screen flex-col overflow-hidden antialiased">
+<body class="flex h-screen overflow-hidden antialiased">
 
-<header class="chrome-bar relative z-20 flex items-center gap-4 px-6 py-2">
-  <img src="/img/logo.png" alt="max+" class="h-10 w-auto">
-  <h1 class="whitespace-nowrap font-pixel text-[clamp(22px,2vw,30px)] font-bold leading-none"><span class="chrome">Disposable Camera</span></h1>
-  <img src="/img/mascot.gif" alt="" class="sprite h-10 w-10"><svg viewBox="0 0 7 7" class="h-4 w-4 -ml-3 -mt-6 text-pink" shape-rendering="crispEdges" aria-hidden="true" fill="currentColor"><path d="M3 0h1v2H3zM3 5h1v2H3zM0 3h2v1H0zM5 3h2v1H5zM2 2h3v3H2z"/></svg>
-  <div class="ml-auto flex items-stretch gap-3">
-    <div class="lcd flex items-baseline gap-2 px-3 py-1.5">
-      <span class="whitespace-nowrap font-pixel text-sm opacity-80">Next pick</span><b id="timer" class="text-xl font-normal">10:00</b>
-    </div>
-    <div class="lcd flex items-baseline gap-2 px-3 py-1.5">
-      <span class="whitespace-nowrap font-pixel text-sm opacity-80">Frames</span><b id="count" class="text-xl font-normal">00</b>
-    </div>
-  </div>
-</header>
 
-<main class="relative min-h-0 flex-1">
+<div class="tube">
+<!-- on-screen display, like a channel banner -->
+<p class="absolute left-[3%] top-[4%] z-10 flex items-center gap-3 bg-night/80 px-3 py-1.5 font-pixel text-[clamp(18px,1.6vw,28px)] font-bold leading-none"><span class="text-lcd">CH 01</span><span class="chrome-light">Disposable Camera</span></p>
+<main class="relative h-full">
   <!-- Pixel mosaic: every photo tiled in 4 rows, newest first -->
   <div id="wall" class="absolute inset-0 hidden" aria-label="All photos"></div>
   <div id="empty" class="absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
@@ -67,6 +51,18 @@
     <p class="mt-6 flex items-center gap-4 text-2xl text-cream/80">Upload at <b id="url" class="lcd px-4 py-2 text-2xl font-normal"></b></p>
   </div>
 </main>
+<div class="glass" aria-hidden="true"></div>
+</div>
+
+<aside class="side" aria-label="Screen info">
+  <div class="badge"><img src="/img/logo.png" alt="max+" class="block h-auto w-full"></div>
+  <img src="/img/mascot.gif" alt="" class="sprite h-16 w-16">
+  <div class="lcd flex w-full flex-col items-center px-2 py-2"><span class="font-pixel text-sm opacity-80">Next pick</span><b id="timer" class="text-2xl font-normal">10:00</b></div>
+  <div class="lcd flex w-full flex-col items-center px-2 py-2"><span class="font-pixel text-sm opacity-80">Frames</span><b id="count" class="text-2xl font-normal">00</b></div>
+  <i class="knob"></i><i class="knob"></i>
+  <i class="grille"></i>
+  <i class="led" title="Power"></i>
+</aside>
 
 <!-- Hidden controls: appear when the cursor nears the bottom edge -->
 <div class="group fixed inset-x-0 bottom-0 z-30 flex h-24 items-end justify-center pb-6">
@@ -123,14 +119,10 @@ function pixelDraw(cv, img, block, maxW, maxH) {
    to another photo, so the wall keeps changing without scrolling */
 const ROWS = 4, FLIP_EVERY = 2500;
 let fresh = new Set(), justIn = new Set();   // fresh: big and marked New for a minute; justIn: develops once
-const tile = (n, big) => {
-  const img = `<img src="/uploads/${n}" alt="Frame ${pad(photos.indexOf(n) + 1)}${shotAt(n) ? ', shot at ' + shotAt(n) : ''}">`;
-  const num = `<span class="num lcd px-2 py-0.5 font-pixel text-base">${pad(photos.indexOf(n) + 1)}</span>`;
-  return `<div class="tile${big ? ' big' : ''}${justIn.has(n) ? ' in' : ''}" data-name="${n}" title="Frame ${pad(photos.indexOf(n) + 1)}">` + (big
-    ? `<div class="scr">${img}<span class="lcd absolute left-[9%] top-[9%] px-2 py-0.5 font-pixel text-lg text-flash">New</span></div>
-       <div class="panel">${num}<i class="knob"></i><i class="knob"></i><i class="grille"></i><i class="led"></i></div>`
-    : img + num) + '</div>';
-};
+const tile = (n, big) => `<div class="tile${big ? ' big' : ''}${justIn.has(n) ? ' in' : ''}" data-name="${n}" title="Frame ${pad(photos.indexOf(n) + 1)}">
+    <img src="/uploads/${n}" alt="Frame ${pad(photos.indexOf(n) + 1)}${shotAt(n) ? ', shot at ' + shotAt(n) : ''}">
+    <span class="num lcd px-2 py-0.5 font-pixel text-base">${pad(photos.indexOf(n) + 1)}</span>
+    ${big ? '<span class="lcd absolute left-2 top-2 px-2 py-0.5 font-pixel text-lg text-flash">New</span>' : ''}</div>`;
 function renderWall() {
   $('#count').textContent = pad(photos.length);
   $('#empty').style.display = photos.length ? 'none' : '';
@@ -164,7 +156,7 @@ function drawBlock(cv, img, block) {
 }
 // dissolve a tile into big pixels, swap the photo underneath, then sharpen it back (from = null: develop only)
 async function pixelSwap(t, from, to) {
-  const cv = document.createElement('canvas'), img = t.querySelector('img'), box = img.parentElement;   // the TV draws in its screen
+  const cv = document.createElement('canvas'), img = t.querySelector('img'), box = img.parentElement;
   cv.width = box.clientWidth; cv.height = box.clientHeight;
   if (!cv.width) return;
   const [a, b] = await Promise.all([from && loadImg(from), loadImg(to)]);
