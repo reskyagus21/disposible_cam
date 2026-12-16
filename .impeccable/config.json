@@ -1,0 +1,53 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "public/screen.html"
+        ],
+        "createdAt": "2026-12-16T04:20:32.731Z",
+        "reason": "Claude: #spotImg has no src on purpose; JS sets it before the hidden spotlight dialog is shown"
+      },
+      {
+        "rule": "marquee",
+        "value": "*",
+        "files": [
+          "public/screen.html"
+        ],
+        "createdAt": "2026-12-16T04:27:49.167Z",
+        "reason": "Claude: the scrolling photo wall is the unattended event display's core function (PRODUCT.md), not reading content"
+      },
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "public/theme.css"
+        ],
+        "createdAt": "2026-12-16T04:41:21.261Z",
+        "reason": "user asked for a Y2K theme; chrome lettering is that era's signature, limited to .chrome/.chrome-light headings"
+      },
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "public/index.html"
+        ],
+        "createdAt": "2026-12-16T04:42:30.291Z",
+        "reason": "user asked for a Y2K theme; chrome lettering on headings is that era's signature"
+      },
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "public/screen.html"
+        ],
+        "createdAt": "2026-12-16T04:42:30.304Z",
+        "reason": "user asked for a Y2K theme; chrome lettering on headings is that era's signature"
+      }
+    ]
+  }
+}

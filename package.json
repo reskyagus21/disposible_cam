@@ -2,6 +2,16 @@
   "name": "disposible-camera",
   "version": "1.0.0",
   "private": true,
-  "scripts": { "start": "node server.js" },
-  "dependencies": { "express": "^4.21.2", "multer": "^2.0.2" }
+  "scripts": {
+    "start": "node server.js",
+    "build:css": "tailwindcss -o public/tailwind.css --minify",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "multer": "^2.0.2"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.19"
+  }
 }

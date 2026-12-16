@@ -1,9 +1,80 @@
-body { background: radial-gradient(ellipse at 50% -10%, #6b0f24 0%, #2a0510 50%, #12030a 100%) fixed; font-family: 'Space Grotesk', sans-serif; }
-.grid-bg { background-image: linear-gradient(rgba(255,51,85,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(255,51,85,.08) 1px, transparent 1px); background-size: 48px 48px; -webkit-mask-image: linear-gradient(#000, transparent 80%); mask-image: linear-gradient(#000, transparent 80%); }
-.glow { text-shadow: 0 0 14px rgba(255,51,85,.7), 0 0 48px rgba(255,51,85,.3); }
-.glass { background: rgba(74,10,26,.5); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,.18); }
-.shine { background: linear-gradient(100deg, #fff 40%, #ff9aab 50%, #fff 60%) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shine 5s linear infinite; }
-@keyframes shine { to { background-position: -200% 0; } }
-@keyframes floaty { 50% { transform: translateY(-10px); } }
-.float { animation: floaty 5s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .float, .shine { animation: none; } }
+/* Fonts are local so the pages work on Wi-Fi without internet. shortcut: latin subset only, add more if guests type other scripts */
+@font-face { font-family: 'Pixelify Sans'; font-weight: 400 700; font-display: swap; src: url(/fonts/pixelify-sans.woff2) format('woff2'); }
+@font-face { font-family: 'Silkscreen'; font-weight: 400; font-display: swap; src: url(/fonts/silkscreen.woff2) format('woff2'); }
+@font-face { font-family: 'Silkscreen'; font-weight: 700; font-display: swap; src: url(/fonts/silkscreen-bold.woff2) format('woff2'); }
+
+/* A 16-bit handheld: every surface is drawn on a 4px grid with notched corners, stepped bevels and hard shadows.
+   Silver, LCD cyan and a touch of chrome keep the Y2K hint; max+ red stays the shutter. */
+:root {
+  --navy: #142048; --silver: #dfe2ec; --hi: #ffffff; --lo: #9aa1b8; --aqua: #1f8fff;
+  --gel: #d42234; --gel-hi: #ff6f7d; --gel-lo: #8a0f1b; --pink: #ff5fae; --night: #0b1330;
+  --lcd: #8ff0ff; --film: #1a1f33; --cream: #fff4e6; --flash: #ffcf3a;
+  /* notched outline: four flat shadows leave the corners open, like a sprite tile */
+  --n: 0 -4px 0 var(--navy), 0 4px 0 var(--navy), -4px 0 0 var(--navy), 4px 0 0 var(--navy);
+}
+html { font-family: 'Pixelify Sans', ui-sans-serif, sans-serif; color: var(--navy); background: var(--silver); }
+::selection { background: var(--aqua); color: #fff; }
+:focus-visible { outline: 4px solid var(--aqua); outline-offset: 4px; }
+img.sprite, .sprite img { image-rendering: pixelated; }
+
+/* Silver ground, 2px checker dither, a few pixel sparkles */
+.aqua { background:
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' shape-rendering='crispEdges'%3E%3Cg fill='%231f8fff' fill-opacity='.22'%3E%3Cpath d='M30 20h3v9h-3zM27 23h9v3h-9z'/%3E%3Cpath d='M132 104h3v9h-3zM129 107h9v3h-9z'/%3E%3C/g%3E%3Cg fill='%23ff5fae' fill-opacity='.25'%3E%3Cpath d='M96 52h3v3h-3zM58 140h3v3h-3zM160 30h3v3h-3z'/%3E%3C/g%3E%3C/svg%3E"),
+  conic-gradient(#d6dae4 25%, transparent 0 50%, #d6dae4 0 75%, transparent 0) 0 0 / 4px 4px, var(--silver); }
+
+.notch { --bezel: var(--navy); box-shadow: 0 -4px 0 var(--bezel), 0 4px 0 var(--bezel), -4px 0 0 var(--bezel), 4px 0 0 var(--bezel); }
+
+/* Pixel-art chrome: hard colour bands instead of a smooth blend, plus a one-step drop */
+.chrome { background: linear-gradient(180deg, #8fb4ff 0 28%, #4f78e0 28% 48%, #142048 48% 56%, #3a5fc4 56% 78%, #6f9bff 78%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(4px 4px 0 var(--navy)); }
+.chrome-light { background: linear-gradient(180deg, #ffffff 0 30%, #c9d0e4 30% 48%, #6f78a0 48% 56%, #e4e8f4 56% 78%, #aab2cc 78%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(4px 4px 0 #2a46b8); }
+
+/* Silver panel: light top-left, dark bottom-right, navy outline, hard drop */
+.shell { background: var(--silver); box-shadow: inset 4px 4px 0 var(--hi), inset -4px -4px 0 var(--lo), var(--n), 0 12px 0 rgb(20 32 72 / .25); }
+.viewfinder { container-type: size; box-shadow: 0 -4px 0 var(--night), 0 4px 0 var(--night), -4px 0 0 var(--night), 4px 0 0 var(--night); }
+
+/* Pixel keys: bevelled, and they drop 4px into the body when pressed */
+.gel, .orb { display: inline-flex; align-items: center; justify-content: center; gap: .6em; font-weight: 600; cursor: pointer; transition: transform 60ms steps(1), box-shadow 60ms steps(1); }
+.gel { background: var(--gel); color: #fff; box-shadow: inset 0 4px 0 var(--gel-hi), inset 0 -4px 0 var(--gel-lo), var(--n), 0 8px 0 var(--navy); }
+.orb { background: #eef0f6; color: var(--navy); box-shadow: inset 4px 4px 0 var(--hi), inset -4px -4px 0 #b8bdcf, var(--n), 0 6px 0 var(--navy); }
+.gel:hover { background: #e02a3d; }
+.orb:hover { background: #fff; }
+.gel:active { transform: translateY(4px); box-shadow: inset 0 4px 0 var(--gel-lo), var(--n), 0 4px 0 var(--navy); }
+.orb:active { transform: translateY(2px); box-shadow: inset 4px 4px 0 #b8bdcf, var(--n), 0 4px 0 var(--navy); }
+.gel[aria-disabled="true"] { background: #8a8fa3; box-shadow: inset 0 4px 0 #aab0c2, inset 0 -4px 0 #5f6478, var(--n), 0 8px 0 var(--navy); cursor: not-allowed; transform: none; }
+
+/* Backlit digicam LCD for counts and the timer */
+.lcd { background: #0f2c3c; color: var(--lcd); font-family: 'Silkscreen', monospace; font-variant-numeric: tabular-nums; box-shadow: inset 4px 4px 0 #071a24, var(--n); }
+.lcd.font-pixel { font-family: 'Pixelify Sans', sans-serif; }
+/* Arrow keys on the LCD menu: a pixel cursor that lights up */
+.lcd-btn { display: grid; place-items: center; width: 44px; height: 44px; color: var(--lcd); cursor: pointer; }
+.lcd-btn:hover { background: rgb(143 240 255 / .12); }
+.lcd-btn:active { background: var(--lcd); color: var(--night); }
+
+/* Pixel window for the screen's hidden controls */
+.bubble { background: var(--silver); color: var(--navy); box-shadow: inset 4px 4px 0 var(--hi), inset -4px -4px 0 var(--lo), var(--n); }
+
+/* Bar across the top of the event screen */
+.chrome-bar { background: var(--silver); box-shadow: inset 0 4px 0 var(--hi), inset 0 -4px 0 var(--lo), 0 4px 0 var(--navy), 0 8px 0 #2a46b8; }
+
+/* A developed print in the spotlight */
+.print { background: #fff; }
+.print.notch { --bezel: #fff; }
+
+/* 35mm film: sprocket holes punched along the edges */
+.film { background-color: var(--film); position: relative; }
+.film::before, .film::after { content: ''; position: absolute; left: 0; right: 0; height: 8px; background-image: linear-gradient(90deg, rgb(255 255 255 / .5) 8px, transparent 0); background-size: 20px 8px; background-position: 6px 0; }
+.film::before { top: 6px; }
+.film::after { bottom: 6px; }
+.film-label { font-family: 'Silkscreen', monospace; color: var(--lcd); letter-spacing: .05em; }
+.film.notch { --bezel: var(--film); }
+
+/* Orange date stamp; scales with the viewfinder so the preview matches the saved photo */
+.stamp { right: 5%; bottom: 4%; color: #ff8a1f; font-family: 'Silkscreen', monospace; font-size: 4.5cqh; line-height: 1; }
+
+kbd { display: inline-block; min-width: 1.6em; padding: 0 .4em; background: #fff; color: var(--navy); font: 400 .8em/1.6 'Silkscreen', monospace; text-align: center; box-shadow: inset 0 -2px 0 var(--lo), 0 0 0 2px var(--navy); }
+
+#file:focus-visible + label { outline: 4px solid var(--aqua); outline-offset: 4px; }
+body.dragging { outline: 8px dashed var(--aqua); outline-offset: -16px; }
+
+::-webkit-scrollbar { width: 12px; height: 12px; background: var(--silver); }
+::-webkit-scrollbar-thumb { background: var(--lo); border: 4px solid var(--silver); }

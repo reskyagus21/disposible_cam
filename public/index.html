@@ -1,97 +1,219 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Disposible Camera | Unggah</title>
-<script src="https://cdn.tailwindcss.com"></script>
-<script src="/theme.js"></script>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500;1,700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#dfe2ec">
+<title>Disposable Camera</title>
+<link href="/tailwind.css" rel="stylesheet">
 <link href="/theme.css" rel="stylesheet">
+<script src="/film.js"></script>
 </head>
-<body class="min-h-screen text-blush antialiased">
-<div class="grid-bg pointer-events-none fixed inset-0"></div>
-<div class="relative mx-auto max-w-4xl px-5 pb-16">
+<body id="dz" class="aqua min-h-screen text-navy antialiased">
+<main class="mx-auto max-w-2xl px-5 pb-16 sm:px-8">
 
-  <header class="flex items-center justify-between py-6">
-    <a href="/" class="flex items-center gap-3">
-      <img src="/img/logo.png" onerror="this.onerror=null;this.src='/img/logo.svg'" alt="Logo Disposible Camera" class="h-12 w-auto object-contain">
-      <span class="leading-none"><span class="block text-[10px] tracking-[.4em] text-blush/80">DISPOSIBLE</span><span class="shine font-display text-3xl font-bold italic">Camera</span></span>
-    </a>
-    <span class="glass rounded-full px-4 py-1.5 text-sm"><b id="count">0</b> dari 10 foto</span>
+  <header class="flex items-center justify-between gap-4 py-4">
+    <img src="/img/logo.png" alt="max+" class="h-12 w-auto sm:h-16">
+    <div class="lcd flex items-baseline gap-2 px-4 py-3">
+      <span id="left" class="text-4xl leading-none">10</span><span class="font-pixel text-sm opacity-80">frames left</span>
+    </div>
   </header>
 
-  <section class="flex items-center justify-between gap-4 py-6">
-    <div>
-      <h1 class="font-display text-4xl font-bold italic text-white glow md:text-6xl">Isi roll filmmu</h1>
-      <p class="mt-3 max-w-md text-blush/80">Unggah hingga 10 foto. Setiap foto akan tampil di layar acara.</p>
+  <!-- The camera: live viewfinder with the chosen film, shutter below -->
+  <section class="shell mt-2 p-3 sm:p-4" aria-label="Camera">
+    <div id="vf" class="viewfinder relative aspect-[4/5] overflow-hidden bg-ink sm:aspect-[4/3]">
+      <video id="video" autoplay playsinline muted class="absolute inset-0 h-full w-full object-cover"></video>
+      <div id="vig" class="pointer-events-none absolute inset-0"></div>
+      <span id="stamp" class="stamp pointer-events-none absolute"></span>
+      <div id="vfMsg" class="absolute inset-0 hidden flex-col items-center justify-center gap-4 p-6 text-center">
+        <img src="/img/mascot.gif" alt="" class="sprite w-20">
+        <p id="vfText" class="max-w-[28ch] text-lg leading-snug text-cream">Opening the camera…</p>
+      </div>
+      <div id="shotFlash" class="pointer-events-none absolute inset-0 bg-cream opacity-0"></div>
+      <button id="flip" aria-label="Switch camera" class="orb absolute right-3 top-3 h-11 px-3 text-sm">
+        <svg viewBox="0 0 12 10" class="h-5 w-6" shape-rendering="crispEdges" aria-hidden="true" fill="currentColor"><path d="M4 0h4v1H4zM0 1h12v1H0zM0 2h1v7H0zM11 2h1v7h-1zM0 9h12v1H0zM4 3h4v1H4zM8 4h1v1H8zM7 5h3v1H7zM2 5h3v1H2zM3 6h1v1H3zM4 7h4v1H4z"/></svg>
+        <span>Flip</span>
+      </button>
     </div>
-    <img src="/img/mascot.gif" alt="Maskot kamera" class="float w-20 shrink-0 md:w-28" style="image-rendering: pixelated;">
-  </section>
-
-  <section class="glass rounded-3xl p-5 md:p-7">
-    <label id="dz" for="file" class="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-white/30 bg-maroon-950/50 px-4 py-12 text-center transition hover:border-neon hover:bg-maroon-900/60">
-      <span class="text-lg font-medium text-white">Tarik foto ke sini atau klik untuk memilih</span>
-      <span class="mt-1 text-sm text-blush/60">JPG, PNG, WEBP, GIF. Maksimal 8 MB per foto.</span>
+    <div class="lcd mt-5 flex items-center gap-1 p-1" role="group" aria-label="Film">
+      <button id="prevFilm" class="lcd-btn" aria-label="Previous film"><svg viewBox="0 0 4 7" class="h-4 w-3" shape-rendering="crispEdges" aria-hidden="true" fill="currentColor"><path d="M3 0h1v7H3zM2 1h1v5H2zM1 2h1v3H1zM0 3h1v1H0z"/></svg></button>
+      <div class="min-w-0 flex-1 text-center leading-tight">
+        <span class="block font-pixel text-xs opacity-70">Film <span id="filmNo">1/5</span></span>
+        <span id="filmName" aria-live="polite" class="block font-pixel text-xl font-semibold">Sunny 200</span>
+      </div>
+      <button id="nextFilm" class="lcd-btn" aria-label="Next film"><svg viewBox="0 0 4 7" class="h-4 w-3" shape-rendering="crispEdges" aria-hidden="true" fill="currentColor"><path d="M0 0h1v7H0zM1 1h1v5H1zM2 2h1v3H2zM3 3h1v1H3z"/></svg></button>
+    </div>
+    <button id="shoot" class="gel mt-4 w-full py-4 text-lg">
+      <svg viewBox="0 0 8 6" class="h-5 w-6" shape-rendering="crispEdges" aria-hidden="true" fill="currentColor" fill-rule="evenodd"><path d="M2 0h3v1H2zM0 1h8v5H0zM3 2h2v2H3z"/></svg>
+      <span id="shootText">Take photo</span>
+    </button>
+    <p class="mt-4 text-center text-sm text-navy/70">No camera?
       <input id="file" type="file" accept="image/*" multiple class="sr-only">
-    </label>
-    <div class="mt-5 h-2 overflow-hidden rounded-full bg-maroon-950"><div id="bar" class="h-full w-0 rounded-full bg-neon shadow-[0_0_12px_#ff3355] transition-all duration-500"></div></div>
-    <p id="msg" class="mt-3 min-h-[1.25rem] text-sm text-rose-200" role="status"></p>
+      <label for="file" class="cursor-pointer text-navy underline underline-offset-4 hover:text-aqua">Upload from your gallery</label>
+    </p>
   </section>
 
-  <section class="mt-10">
-    <h2 class="font-display text-3xl font-bold italic text-white">10 frame</h2>
-    <div id="grid" class="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-5"></div>
+  <p id="msg" role="status" class="lcd mt-6 hidden px-4 py-3 font-pixel text-lg"></p>
+
+  <section class="mt-10 grid grid-cols-[1fr_auto] items-end gap-x-4">
+    <h1 class="relative font-pixel text-5xl font-bold leading-[.95] sm:text-7xl"><span class="chrome">Disposable<br>Camera</span><svg viewBox="0 0 7 7" class="absolute -right-2 -top-4 h-6 w-6 text-pink sm:h-8 sm:w-8" shape-rendering="crispEdges" aria-hidden="true" fill="currentColor"><path d="M3 0h1v2H3zM3 5h1v2H3zM0 3h2v1H0zM5 3h2v1H5zM2 2h3v3H2z"/></svg></h1>
+    <span class="relative"><svg viewBox="0 0 7 7" class="absolute -left-3 top-0 h-4 w-4 text-aqua" shape-rendering="crispEdges" aria-hidden="true" fill="currentColor"><path d="M3 0h1v2H3zM3 5h1v2H3zM0 3h2v1H0zM5 3h2v1H5zM2 2h3v3H2z"/></svg><img src="/img/mascot.gif" alt="" class="sprite w-24 sm:w-32"></span>
+    <p class="col-span-2 mt-4 max-w-[34ch] text-lg leading-snug text-navy">One roll of 10 frames, shared by everyone at the event. Every shot goes straight to the big screen.</p>
   </section>
-</div>
+
+  <section class="mt-12">
+    <h2 class="font-pixel text-3xl font-bold"><span class="chrome">The roll</span></h2>
+    <div class="film notch mt-5 px-3 py-8 sm:px-4">
+      <ol id="grid" class="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-5"></ol>
+    </div>
+  </section>
+</main>
 
 <script>
 const MAX = 10, $ = s => document.querySelector(s);
-let photos = [];
-const msg = (t, err) => { $('#msg').textContent = t; $('#msg').className = 'mt-3 min-h-[1.25rem] text-sm ' + (err ? 'text-red-300' : 'text-rose-200'); };
+let photos = [], busy = false;
 const pad = i => String(i + 1).padStart(2, '0');
+const X = '<svg viewBox="0 0 6 6" class="h-3 w-3" shape-rendering="crispEdges" aria-hidden="true" fill="currentColor"><path d="M0 0h1v1H0zM1 1h1v1H1zM2 2h2v2H2zM4 1h1v1H4zM5 0h1v1H5zM1 4h1v1H1zM0 5h1v1H0zM4 4h1v1H4zM5 5h1v1H5z"/></svg>';
 
-function render() {
-  $('#count').textContent = photos.length;
-  $('#bar').style.width = photos.length * 10 + '%';
-  $('#grid').innerHTML = Array.from({ length: MAX }, (_, i) => photos[i] ? `
-    <figure class="relative rounded-md bg-white p-1.5 pb-6 shadow-[0_8px_24px_rgba(0,0,0,.5)]">
-      <img src="/uploads/${photos[i]}" alt="Foto ${i + 1}" class="aspect-square w-full rounded-sm object-cover">
-      <span class="absolute bottom-1 left-2 font-display text-base font-bold text-maroon-800">${pad(i)}</span>
-      <button onclick="del('${photos[i]}')" aria-label="Hapus foto ${i + 1}" class="absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-maroon-900/90 text-white">×</button>
-    </figure>` : `
-    <div class="grid aspect-[10/11] place-items-center rounded-md border border-dashed border-white/20 font-display text-2xl text-white/30">${pad(i)}</div>`).join('');
+function msg(text, err) {
+  const m = $('#msg');
+  m.textContent = text;
+  m.hidden = !text;
+  m.classList.toggle('hidden', !text);
+  m.classList.toggle('text-flash', !!err);
 }
 
-async function load() { try { photos = await (await fetch('/api/photos')).json(); render(); } catch { msg('Server tidak terjangkau. Pastikan npm start sedang berjalan.', 1); } }
+function render() {
+  const left = MAX - photos.length, full = left <= 0;
+  $('#left').textContent = String(left).padStart(2, '0');
+  $('#shoot').setAttribute('aria-disabled', full || busy);
+  $('#shootText').textContent = full ? 'Roll is full' : busy ? 'Developing…' : 'Take photo';
+  $('#file').disabled = full;
+  $('#grid').innerHTML = Array.from({ length: MAX }, (_, i) => `<li>${photos[i] ? `
+    <figure class="relative">
+      <img src="/uploads/${photos[i]}" alt="Frame ${pad(i)}" class="aspect-square w-full bg-ink object-cover">
+      <button onclick="del('${photos[i]}', ${i})" aria-label="Delete frame ${pad(i)}" class="orb absolute right-1.5 top-1.5 h-8 w-8">${X}</button>
+    </figure>` : `
+    <div class="grid aspect-square place-items-center bg-dark font-label text-2xl text-lcd/30">${pad(i)}</div>`}
+    <span class="film-label mt-1 block text-[10px]">${pad(i)}</span></li>`).join('');
+}
+
+const offline = () => msg('Can’t reach the camera server. Check you’re on the event Wi-Fi.', 1);
+async function load() { try { photos = await (await fetch('/api/photos')).json(); render(); } catch { offline(); } }
 
 async function send(list) {
   let files = [...list].filter(f => f.type.startsWith('image/'));
   const left = MAX - photos.length;
-  if (!files.length) return msg('Pilih file gambar (JPG, PNG, WEBP, atau GIF).', 1);
-  if (left <= 0) return msg('Roll sudah penuh. Hapus satu foto untuk menambah yang baru.', 1);
+  if (!files.length) return msg('That isn’t a photo. Pick a JPG, PNG, WEBP or GIF.', 1);
+  if (left <= 0) return msg('The roll is full. Delete a frame to make room.', 1);
+  const skipped = files.length - left;
   files = files.slice(0, left);
   const fd = new FormData();
   files.forEach(f => fd.append('photos', f));
-  msg('Mengunggah...');
+  msg('Developing…');
+  busy = true; render();
   try {
     const r = await fetch('/api/upload', { method: 'POST', body: fd });
     const d = await r.json();
     if (!r.ok) return msg(d.error, 1);
     photos = d; render();
-    msg(`${files.length} foto tersimpan dan segera tampil di layar.`);
-  } catch { msg('Server tidak terjangkau. Pastikan npm start sedang berjalan.', 1); }
+    msg(`${files.length} ${files.length > 1 ? 'photos' : 'photo'} added. They’re on the big screen now.` + (skipped > 0 ? ` ${skipped} didn’t fit on the roll.` : ''));
+  } catch { offline(); }
+  finally { busy = false; render(); }
 }
 
-async function del(name) {
-  const r = await fetch('/api/photos/' + name, { method: 'DELETE' });
-  photos = await r.json(); render(); msg('Foto dihapus.');
+async function del(name, i) {
+  if (!confirm(`Delete frame ${pad(i)}? Everyone loses it from the roll.`)) return;
+  try {
+    photos = await (await fetch('/api/photos/' + encodeURIComponent(name), { method: 'DELETE' })).json();
+    render(); msg(`Frame ${pad(i)} deleted. There’s room for a new shot.`);
+  } catch { offline(); }
 }
 
-const dz = $('#dz');
+/* Live camera */
+const video = $('#video'), vf = $('#vf');
+let stream = null, facing = 'environment', film = FILMS[0];
+const stamp = $('#stamp');
+stamp.textContent = stampText();
+
+function vfMsg(text) {
+  $('#vfMsg').classList.toggle('hidden', !text);
+  $('#vfMsg').classList.toggle('flex', !!text);
+  if (text) $('#vfText').textContent = text;
+}
+
+function setFilm(f) {
+  film = f;
+  video.style.filter = f.css;
+  $('#vig').style.background = f.vignette ? `radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / ${f.vignette}) 100%)` : '';
+  $('#filmName').textContent = f.name;
+  $('#filmNo').textContent = `${FILMS.indexOf(f) + 1}/${FILMS.length}`;
+}
+const stepFilm = d => setFilm(FILMS[(FILMS.indexOf(film) + d + FILMS.length) % FILMS.length]);
+$('#prevFilm').addEventListener('click', () => stepFilm(-1));
+$('#nextFilm').addEventListener('click', () => stepFilm(1));
+setFilm(film);
+
+async function startCam() {
+  if (!navigator.mediaDevices?.getUserMedia)
+    return vfMsg(isSecureContext ? 'This browser can’t open the camera. Upload from your gallery instead.' : 'The camera only works on the secure https:// link. Ask the crew for it, or upload from your gallery.');
+  stream?.getTracks().forEach(t => t.stop());
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1920 } }, audio: false });
+    video.srcObject = stream;
+    video.style.transform = facing === 'user' ? 'scaleX(-1)' : '';
+    vfMsg('');
+  } catch (e) {
+    stream = null;
+    vfMsg(e.name === 'NotAllowedError' ? 'Camera access is blocked. Allow it in your browser settings, then reload this page.' : 'Couldn’t open the camera. Upload from your gallery instead.');
+  }
+}
+
+async function shoot() {
+  if (busy || photos.length >= MAX) return;
+  if (!stream || !video.videoWidth) return msg('The camera isn’t ready yet.', 1);
+  // crop the video exactly like the viewfinder shows it (object-fit: cover)
+  const vw = video.videoWidth, vh = video.videoHeight, ar = vf.clientWidth / vf.clientHeight;
+  let sw = vw, sh = vw / ar;
+  if (sh > vh) { sh = vh; sw = vh * ar; }
+  const k = Math.min(1, 1600 / Math.max(sw, sh)), W = Math.round(sw * k), H = Math.round(sh * k);
+  const c = document.createElement('canvas'), ctx = c.getContext('2d', { willReadFrequently: true });
+  c.width = W; c.height = H;
+  if (facing === 'user') { ctx.translate(W, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(video, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, W, H);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  $('#shotFlash').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, easing: 'steps(4)' });
+
+  const img = ctx.getImageData(0, 0, W, H);
+  develop(img.data, film);
+  ctx.putImageData(img, 0, 0);
+  if (film.vignette) {                          // same ellipse as the preview's CSS gradient
+    ctx.setTransform(W / 2 * Math.SQRT2, 0, 0, H / 2 * Math.SQRT2, W / 2, H / 2);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    g.addColorStop(0.55, 'rgb(0 0 0 / 0)'); g.addColorStop(1, `rgb(0 0 0 / ${film.vignette})`);
+    ctx.fillStyle = g; ctx.fillRect(-1, -1, 2, 2);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  await document.fonts.load(`${Math.round(H * 0.045)}px Silkscreen`);
+  ctx.font = `${Math.round(H * 0.045)}px Silkscreen`;
+  ctx.fillStyle = '#ff8a1f'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+  ctx.fillText(stampText(), W * 0.95, H * 0.96);
+
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+  send([new File([blob], 'shot.jpg', { type: 'image/jpeg' })]);
+}
+
+$('#shoot').addEventListener('click', shoot);
+$('#flip').addEventListener('click', () => { facing = facing === 'user' ? 'environment' : 'user'; startCam(); });
+document.addEventListener('visibilitychange', () => {   // free the camera while the tab is in the background
+  if (document.hidden) { stream?.getTracks().forEach(t => t.stop()); stream = null; } else startCam();
+});
+startCam();
+
 $('#file').addEventListener('change', e => { send(e.target.files); e.target.value = ''; });
-['dragenter', 'dragover'].forEach(t => dz.addEventListener(t, e => { e.preventDefault(); dz.classList.add('border-neon'); }));
-['dragleave', 'drop'].forEach(t => dz.addEventListener(t, e => { e.preventDefault(); dz.classList.remove('border-neon'); }));
+const dz = $('#dz');
+['dragenter', 'dragover'].forEach(t => dz.addEventListener(t, e => { e.preventDefault(); dz.classList.add('dragging'); }));
+['dragleave', 'drop'].forEach(t => dz.addEventListener(t, e => { e.preventDefault(); dz.classList.remove('dragging'); }));
 dz.addEventListener('drop', e => send(e.dataTransfer.files));
 load(); setInterval(load, 10000);
 </script>

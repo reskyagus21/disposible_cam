@@ -1,8 +1,19 @@
 # Cara pemakaian
-1. git clone repository 
+1. git clone repository
 2. cd Disposible-camera
 3. npm install
 4. npm start
 
+Terminal akan menampilkan alamatnya:
+- **Untuk tamu (kamera):** `https://<ip-laptop>:3443/`. Kamera live di HP hanya jalan lewat HTTPS. Sertifikatnya dibuat otomatis (self-signed), jadi browser akan menampilkan peringatan: ketuk "Advanced / Lanjutkan" sekali, lalu izinkan kamera. Alamat `http://<ip-laptop>:3000/` otomatis diarahkan ke HTTPS.
+- **Untuk layar:** `http://<ip-laptop>:3000/screen`
+
 # Pengaturan port
-Semua pengaturan port ada di server.js
+Port diatur lewat environment variable: `PORT` (default 3000) dan `HTTPS_PORT` (default 3443). Sertifikat tersimpan di folder `certs/` (tidak ikut di-commit). Hapus folder itu kalau IP laptop berubah, nanti dibuat ulang saat `npm start`.
+
+# Tampilan (CSS)
+CSS dan font sudah tersimpan lokal, jadi bisa dipakai tanpa internet.
+Kalau mengubah class Tailwind di public/*.html, jalankan `npm run build:css`.
+
+# Tes
+`npm test` menguji filter film kamera.
