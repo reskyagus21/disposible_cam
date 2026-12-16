@@ -62,6 +62,8 @@
   <p class="flex items-center gap-3 bg-night/70 px-4 py-3"><span>CH 01</span><span class="font-pixel font-bold text-cream">Disposable Camera</span></p>
   <p class="flex gap-6 bg-night/70 px-4 py-3"><span>Next pick <b id="timer" class="font-normal">10:00</b></span><span>Frames <b id="count" class="font-normal">00</b></span></p>
 </div>
+<svg width="0" height="0" class="absolute" aria-hidden="true" xmlns:xlink="http://www.w3.org/1999/xlink"><filter id="bulge" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+  <feImage id="bulgeMap" x="0" y="0" preserveAspectRatio="none" result="map"/><feDisplacementMap in="SourceGraphic" in2="map" xChannelSelector="R" yChannelSelector="G" id="bulgeAmt"/></filter></svg>
 <main class="relative h-full">
   <!-- Running mosaic: every photo in 4 sliding lanes, newest first -->
   <div id="wall" class="absolute inset-0 hidden" aria-label="All photos"></div>
@@ -185,6 +187,33 @@ async function pixelSwap(t, from, to) {
   cv.remove();
 }
 addEventListener('resize', renderWall);
+
+/* Convex glass: a displacement map pulls each pixel toward the centre, most in the middle and none at the corners,
+   so the picture bulges like a real tube. Built once per size at low resolution; the filter stretches it */
+function bulge() {
+  const m = $('main'), W = m.clientWidth, H = m.clientHeight, K = 0.14, S = 256, c = document.createElement('canvas');
+  if (!W || !H) return;
+  c.width = c.height = S;
+  const ctx = c.getContext('2d'), d = ctx.createImageData(S, S), dx = [], dy = [];
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    const x = i / (S - 1) * 2 - 1, y = j / (S - 1) * 2 - 1, f = -K * (1 - (x * x + y * y) / 2);   // sample nearer the centre
+    dx.push(f * x * W / 2); dy.push(f * y * H / 2);
+  }
+  // scale = the largest shift, so the 8-bit map spends all 256 steps on it (sub-pixel steps, no stair edges)
+  const scale = 2 * dx.concat(dy).reduce((a, v) => Math.max(a, Math.abs(v)), 0) + 2;
+  dx.forEach((v, k) => { d.data[k * 4] = Math.round(127.5 + 255 * v / scale); d.data[k * 4 + 1] = Math.round(127.5 + 255 * dy[k] / scale); d.data[k * 4 + 3] = 255; });
+  ctx.putImageData(d, 0, 0);
+  const url = c.toDataURL(), pre = new Image();
+  m.style.filter = '';
+  pre.onload = () => {   // apply only once the map has decoded, or the picture shifts by half the scale
+    $('#bulgeMap').setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', url);
+    $('#bulgeMap').setAttribute('width', W); $('#bulgeMap').setAttribute('height', H);
+    $('#bulgeAmt').setAttribute('scale', scale);
+    requestAnimationFrame(() => { m.style.filter = 'url(#bulge)'; });
+  };
+  pre.src = url;
+}
+if (!calm) { bulge(); addEventListener('resize', bulge); }
 
 async function refresh() {
   try {
