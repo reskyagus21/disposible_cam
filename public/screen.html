@@ -34,7 +34,6 @@
     .front { height: 44px; padding: 0 12px; gap: 12px; }
     .front img { height: 28px; width: auto; }
     .hide-sm { display: none; }
-    .tile .num { left: 6px; bottom: 6px; padding: 0 4px; font-size: 11px; box-shadow: none; }
   }
   .qr svg { display: block; width: 100%; height: auto; }
   .led { width: 8px; height: 8px; background: #3dff6a; box-shadow: inset 2px 2px 0 #c8ffd2, 0 0 0 2px #1e1f26; }
@@ -51,7 +50,6 @@
   .tile::after { content: ''; position: absolute; inset: 0; pointer-events: none; }   /* border drawn above the photo */
   .tile.new::after { box-shadow: inset 0 0 0 4px var(--flash); }
   .tile:hover::after { box-shadow: inset 0 0 0 4px var(--lcd); }
-  .tile .num { position: absolute; left: 8px; bottom: 8px; }
 </style>
 </head>
 <body class="flex h-screen flex-col overflow-hidden antialiased">
@@ -154,7 +152,6 @@ const ROWS = 4, SPEED = 60, T0 = performance.now();   // SPEED in px per second
 let fresh = new Set(), justIn = new Set();   // fresh: outlined and marked New for a minute; justIn: develops once
 const tile = n => `<div class="tile${fresh.has(n) ? ' new' : ''}${justIn.has(n) ? ' in' : ''}" data-name="${n}" title="Frame ${pad(photos.indexOf(n) + 1)}">
     <img src="/uploads/${n}" alt="Frame ${pad(photos.indexOf(n) + 1)}${shotAt(n) ? ', shot at ' + shotAt(n) : ''}">
-    <span class="num lcd px-2 py-1 font-pixel text-base">${pad(photos.indexOf(n) + 1)}</span>
     ${fresh.has(n) ? '<span class="lcd absolute left-2 top-2 px-2 py-1 font-pixel text-lg text-flash">New</span>' : ''}</div>`;
 function renderWall() {
   $('#count').textContent = pad(photos.length);
@@ -197,7 +194,6 @@ async function pixelSwap(t, from, to) {
   if (a?.naturalWidth) for (const k of [4, 8, 16, 32]) { drawBlock(cv, a, k); await sleep(90); }
   img.src = '/uploads/' + to; t.dataset.name = to;
   t.title = img.alt = 'Frame ' + pad(photos.indexOf(to) + 1);
-  t.querySelector('.num').textContent = pad(photos.indexOf(to) + 1);
   for (const k of [32, 16, 8, 4, 2]) { drawBlock(cv, b, k); await sleep(from ? 90 : 140); }
   cv.remove();
 }
