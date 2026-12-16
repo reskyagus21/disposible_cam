@@ -24,12 +24,19 @@
   .btn { width: 36px; height: 16px; background: var(--silver); box-shadow: inset 2px 2px 0 var(--hi), inset -2px -2px 0 var(--lo), 0 0 0 2px #6a6f80; }
   .pwr { width: 28px; height: 28px; border-radius: 50%; background: var(--silver); box-shadow: inset 3px 3px 0 var(--hi), inset -3px -3px 0 var(--lo), 0 0 0 2px #6a6f80; }
   .led { width: 8px; height: 8px; background: #3dff6a; box-shadow: inset 2px 2px 0 #c8ffd2, 0 0 0 2px #1e1f26; }
-  /* Pixel mosaic: the roll tiled edge to edge in 4 rows, grout lines between tiles */
-  #wall { display: none; grid-template-rows: repeat(4, 1fr); grid-auto-flow: column dense; gap: 4px; padding: 4px; }
-  .tile { position: relative; overflow: hidden; cursor: pointer; background: #1a0f12; }
+  /* Running mosaic: 4 lanes of edge-to-edge tiles sliding sideways forever, alternate lanes the other way */
+  #wall { display: none; flex-direction: column; gap: 4px; padding: 4px 0; }
+  .lane { flex: 1; min-height: 0; overflow: hidden; }
+  .track { display: flex; gap: 4px; height: 100%; width: max-content; animation: run var(--dur) linear infinite; animation-delay: var(--delay); }
+  .lane:nth-child(even) .track { animation-direction: reverse; }
+  #wall:hover .track { animation-play-state: paused; }   /* so the crew can click a photo to delete it */
+  @keyframes run { to { transform: translateX(-50%); } }
+  @media (prefers-reduced-motion: reduce) { .track { animation: none; } }
+  .tile { position: relative; flex: none; height: 100%; aspect-ratio: 1; overflow: hidden; cursor: pointer; background: #1a0f12; }
   .tile img, .tile canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  .tile:hover { outline: 4px solid var(--lcd); outline-offset: -4px; z-index: 1; }
-  .tile.big { grid-row: 2 / span 2; grid-column: var(--c) / span 2; z-index: 2; outline: 4px solid var(--flash); outline-offset: -4px; }
+  .tile::after { content: ''; position: absolute; inset: 0; pointer-events: none; }   /* border drawn above the photo */
+  .tile.new::after { box-shadow: inset 0 0 0 4px var(--flash); }
+  .tile:hover::after { box-shadow: inset 0 0 0 4px var(--lcd); }
   .tile .num { position: absolute; left: 8px; bottom: 8px; }
 </style>
 </head>
@@ -43,7 +50,7 @@
   <p class="flex gap-6 bg-night/70 px-4 py-3"><span>Next pick <b id="timer" class="font-normal">10:00</b></span><span>Frames <b id="count" class="font-normal">00</b></span></p>
 </div>
 <main class="relative h-full">
-  <!-- Pixel mosaic: every photo tiled in 4 rows, newest first -->
+  <!-- Running mosaic: every photo in 4 sliding lanes, newest first -->
   <div id="wall" class="absolute inset-0 hidden" aria-label="All photos"></div>
   <div id="empty" class="absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
     <img src="/img/mascot.gif" alt="" class="sprite w-48">
@@ -111,34 +118,30 @@ function pixelDraw(cv, img, block, maxW, maxH) {
   ctx.drawImage(small, 0, 0, small.width, small.height, 0, 0, cv.width, cv.height);
 }
 
-/* Pixel mosaic: 4 rows of tiles, columns as many as keep the tiles about square. The roll repeats until every
-   tile is filled. A fresh shot takes a 2x2 tile in the middle for a minute; every few seconds one tile pixel-flips
-   to another photo, so the wall keeps changing without scrolling */
-const ROWS = 4, FLIP_EVERY = 2500;
-let fresh = new Set(), justIn = new Set();   // fresh: big and marked New for a minute; justIn: develops once
-const tile = (n, big) => `<div class="tile${big ? ' big' : ''}${justIn.has(n) ? ' in' : ''}" data-name="${n}" title="Frame ${pad(photos.indexOf(n) + 1)}">
+/* Running mosaic: 4 lanes of square tiles. A small roll runs whole in every lane, each lane starting further
+   along so lanes don't line up; a big roll is dealt across the lanes. Each lane repeats until one copy is wider
+   than the screen, then holds two copies and slides by half, so the loop never shows a seam */
+const ROWS = 4, SPEED = 60, T0 = performance.now();   // SPEED in px per second
+let fresh = new Set(), justIn = new Set();   // fresh: outlined and marked New for a minute; justIn: develops once
+const tile = n => `<div class="tile${fresh.has(n) ? ' new' : ''}${justIn.has(n) ? ' in' : ''}" data-name="${n}" title="Frame ${pad(photos.indexOf(n) + 1)}">
     <img src="/uploads/${n}" alt="Frame ${pad(photos.indexOf(n) + 1)}${shotAt(n) ? ', shot at ' + shotAt(n) : ''}">
     <span class="num lcd px-2 py-1 font-pixel text-base">${pad(photos.indexOf(n) + 1)}</span>
-    ${big ? '<span class="lcd absolute left-2 top-2 px-2 py-0.5 font-pixel text-lg text-flash">New</span>' : ''}</div>`;
+    ${fresh.has(n) ? '<span class="lcd absolute left-2 top-2 px-2 py-1 font-pixel text-lg text-flash">New</span>' : ''}</div>`;
 function renderWall() {
   $('#count').textContent = pad(photos.length);
   $('#empty').style.display = photos.length ? 'none' : '';
-  $('#wall').style.display = photos.length ? 'grid' : '';
+  $('#wall').style.display = photos.length ? 'flex' : '';
   if (!photos.length) return;
   const W = $('main').clientWidth, H = $('main').clientHeight;
-  const cols = Math.max(2, Math.round(W / (H / ROWS))), newest = photos.slice().reverse();
-  const hero = newest.find(n => fresh.has(n));
-  const rest = hero ? newest.filter(n => n !== hero) : newest, slots = cols * ROWS - (hero ? 4 : 0);
-  // tiles fill column by column: give each the least-used photo that differs from the tile above and to the left
-  const used = new Map(rest.map(n => [n, 0])), deal = [];
-  for (let k = 0; k < slots && rest.length; k++) {
-    const cost = n => used.get(n) + (n === deal[k - 1] || n === deal[k - ROWS] ? 1e6 : 0);
-    const n = rest.reduce((a, b) => cost(b) < cost(a) ? b : a);
-    used.set(n, used.get(n) + 1); deal.push(n);
-  }
-  $('#wall').style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
-  $('#wall').style.setProperty('--c', Math.floor(cols / 2));
-  $('#wall').innerHTML = (hero ? tile(hero, true) : '') + deal.map(n => tile(n)).join('');
+  const side = (H - 8 - 4 * (ROWS - 1)) / ROWS, newest = photos.slice().reverse(), n = newest.length;
+  $('#wall').innerHTML = Array.from({ length: ROWS }, (_, l) => {
+    let row = n >= 16 ? newest.filter((_, k) => k % ROWS === l)
+      : newest.slice(Math.round(l * n / ROWS)).concat(newest.slice(0, Math.round(l * n / ROWS)));
+    const copy = () => row.length * (side + 4);
+    const one = row.slice(); while (copy() < W) row = row.concat(one);
+    const dur = copy() / SPEED;
+    return `<div class="lane"><div class="track" style="--dur:${dur}s;--delay:${-((performance.now() - T0) / 1000 % dur)}s">${row.concat(row).map(tile).join('')}</div></div>`;
+  }).join('');
   if (!calm) $('#wall').querySelectorAll('.tile.in').forEach(t => pixelSwap(t, null, t.dataset.name));
   justIn.clear();
 }
@@ -166,16 +169,6 @@ async function pixelSwap(t, from, to) {
   for (const k of [32, 16, 8, 4, 2]) { drawBlock(cv, b, k); await sleep(from ? 90 : 140); }
   cv.remove();
 }
-// every few seconds: one small tile turns into the photo the wall shows least right now
-setInterval(() => {
-  if (calm || photos.length < 2 || $('#wall:hover') || $('#spot').style.display !== 'none') return;
-  const tiles = [...document.querySelectorAll('#wall .tile:not(.big)')];
-  if (!tiles.length) return;
-  const shown = {}; photos.forEach(n => shown[n] = 0); tiles.forEach(t => shown[t.dataset.name]++);
-  const t = tiles[Math.floor(Math.random() * tiles.length)];
-  const pick = photos.filter(n => n !== t.dataset.name).sort((x, y) => shown[x] - shown[y] || Math.random() - .5)[0];
-  pixelSwap(t, t.dataset.name, pick);
-}, FLIP_EVERY);
 addEventListener('resize', renderWall);
 
 async function refresh() {
@@ -184,7 +177,7 @@ async function refresh() {
     if (d.join() === sig) return;
     const first = !sig, added = d.filter(n => !photos.includes(n));
     sig = d.join(); photos = d;
-    if (!first && added.length) {   // new shots take the big tile for a minute
+    if (!first && added.length) {   // new shots are outlined and marked New for a minute
       added.forEach(n => { fresh.add(n); justIn.add(n); setTimeout(() => { fresh.delete(n); renderWall(); }, 60000); });
     }
     renderWall();
