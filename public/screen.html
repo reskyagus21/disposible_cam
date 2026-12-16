@@ -9,24 +9,21 @@
 <link href="/tailwind.css" rel="stylesheet">
 <link href="/theme.css" rel="stylesheet">
 <style>
-  /* The whole screen is an old wood-cabinet TV: the roll plays on curved glass, max+ is the maker's badge */
-  body { gap: 24px; padding: 24px; background: repeating-linear-gradient(180deg, #7a4a26 0 12px, #6a3f20 12px 16px, #835330 16px 28px, #714524 28px 32px);
-    box-shadow: inset 8px 8px 0 #a06a3c, inset -8px -8px 0 #3e2310; }
-  .tube { position: relative; flex: 1; min-width: 0; overflow: hidden; border-radius: 4% / 6%; background: var(--night);
-    box-shadow: 0 0 0 12px #262626, 0 0 0 20px #4a4a4a, 0 0 0 24px #1a0f12; margin: 24px; }
+  /* The whole screen is a late-90s silver CRT TV: the roll plays on the glass, max+ is the maker's badge */
+  body { padding: 20px 20px 0; background: linear-gradient(180deg, #eef0f6, #c9ccd8 70%, #b3b7c6);
+    box-shadow: inset 6px 6px 0 var(--hi), inset -6px -6px 0 var(--lo); }
+  .tube { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 3% / 4%; background: var(--night);
+    box-shadow: 0 0 0 16px #1e1f26, 0 0 0 20px #4d5160, 0 0 0 24px var(--lo); margin: 24px 24px 20px; }
   .glass { position: absolute; inset: 0; z-index: 20; pointer-events: none; border-radius: inherit;
-    background: repeating-linear-gradient(180deg, transparent 0 2px, rgb(0 0 0 / .18) 2px 4px),
-      radial-gradient(ellipse at 30% 15%, rgb(255 255 255 / .10), transparent 35%),
-      radial-gradient(ellipse at center, transparent 60%, rgb(0 0 0 / .6)); }
-  .side { width: clamp(168px, 11vw, 224px); display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 20px 16px;
-    background: #2b2b2b; box-shadow: inset 4px 4px 0 #1a1a1a, inset -4px -4px 0 #4a4a4a, 0 0 0 4px #1a0f12; }
-  .badge { width: 100%; padding: 12px; background: var(--silver); box-shadow: inset 4px 4px 0 var(--hi), inset -4px -4px 0 var(--lo), 0 0 0 4px #111; }
-  .knob { width: 52%; aspect-ratio: 1; border-radius: 50%; background: conic-gradient(#9aa1b8 0 10%, #dfe2ec 10% 45%, #9aa1b8 45% 60%, #dfe2ec 60%);
-    box-shadow: 0 0 0 4px #111, 0 6px 0 4px #000; position: relative; }
-  .knob::after { content: ''; position: absolute; left: 46%; top: 8%; width: 8%; height: 34%; background: #111; }
-  .knob + .knob { transform: rotate(120deg); }
-  .grille { flex: 1; width: 72%; min-height: 24px; background: repeating-linear-gradient(180deg, #111 0 4px, #3a3a3a 4px 8px); }
-  .led { width: 12px; height: 12px; background: var(--gel-hi); box-shadow: inset 4px 4px 0 #ffd0d5, 0 0 0 4px #111; }
+    background: repeating-linear-gradient(180deg, transparent 0 2px, rgb(0 0 0 / .14) 2px 4px),
+      linear-gradient(160deg, rgb(255 255 255 / .09), transparent 30%),
+      radial-gradient(ellipse at center, transparent 70%, rgb(0 0 0 / .45)); }
+  .osd { color: #7dff8c; font-family: 'Silkscreen', monospace; font-variant-numeric: tabular-nums; text-shadow: 2px 2px 0 #062b0c; }
+  .front { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px; height: 72px; padding: 0 24px; }
+  .slots { height: 32px; width: min(240px, 100%); background: repeating-linear-gradient(90deg, #6a6f80 0 4px, transparent 4px 10px); }
+  .btn { width: 36px; height: 16px; background: var(--silver); box-shadow: inset 2px 2px 0 var(--hi), inset -2px -2px 0 var(--lo), 0 0 0 2px #6a6f80; }
+  .pwr { width: 28px; height: 28px; border-radius: 50%; background: var(--silver); box-shadow: inset 3px 3px 0 var(--hi), inset -3px -3px 0 var(--lo), 0 0 0 2px #6a6f80; }
+  .led { width: 8px; height: 8px; background: #3dff6a; box-shadow: inset 2px 2px 0 #c8ffd2, 0 0 0 2px #1e1f26; }
   /* Pixel mosaic: the roll tiled edge to edge in 4 rows, grout lines between tiles */
   #wall { display: none; grid-template-rows: repeat(4, 1fr); grid-auto-flow: column dense; gap: 4px; padding: 4px; }
   .tile { position: relative; overflow: hidden; cursor: pointer; background: #1a0f12; }
@@ -36,12 +33,15 @@
   .tile .num { position: absolute; left: 8px; bottom: 8px; }
 </style>
 </head>
-<body class="flex h-screen overflow-hidden antialiased">
+<body class="flex h-screen flex-col overflow-hidden antialiased">
 
 
 <div class="tube">
-<!-- on-screen display, like a channel banner -->
-<p class="absolute left-[3%] top-[4%] z-10 flex items-center gap-3 bg-night/80 px-3 py-1.5 font-pixel text-[clamp(18px,1.6vw,28px)] font-bold leading-none"><span class="text-lcd">CH 01</span><span class="chrome-light">Disposable Camera</span></p>
+<!-- on-screen display, like the TV's channel banner -->
+<div class="osd pointer-events-none absolute inset-x-[3%] top-[4%] z-10 flex items-start justify-between text-[clamp(18px,1.6vw,30px)] leading-none">
+  <p class="flex items-center gap-3 bg-night/70 px-4 py-3"><span>CH 01</span><span class="font-pixel font-bold text-cream">Disposable Camera</span></p>
+  <p class="flex gap-6 bg-night/70 px-4 py-3"><span>Next pick <b id="timer" class="font-normal">10:00</b></span><span>Frames <b id="count" class="font-normal">00</b></span></p>
+</div>
 <main class="relative h-full">
   <!-- Pixel mosaic: every photo tiled in 4 rows, newest first -->
   <div id="wall" class="absolute inset-0 hidden" aria-label="All photos"></div>
@@ -54,15 +54,12 @@
 <div class="glass" aria-hidden="true"></div>
 </div>
 
-<aside class="side" aria-label="Screen info">
-  <div class="badge"><img src="/img/logo.png" alt="max+" class="block h-auto w-full"></div>
-  <img src="/img/mascot.gif" alt="" class="sprite h-16 w-16">
-  <div class="lcd flex w-full flex-col items-center px-2 py-2"><span class="font-pixel text-sm opacity-80">Next pick</span><b id="timer" class="text-2xl font-normal">10:00</b></div>
-  <div class="lcd flex w-full flex-col items-center px-2 py-2"><span class="font-pixel text-sm opacity-80">Frames</span><b id="count" class="text-2xl font-normal">00</b></div>
-  <i class="knob"></i><i class="knob"></i>
-  <i class="grille"></i>
-  <i class="led" title="Power"></i>
-</aside>
+<!-- front of the set: speaker slots, the max+ badge, buttons and power light -->
+<div class="front" aria-label="Screen info">
+  <div class="flex items-center gap-4"><i class="slots"></i></div>
+  <div class="flex items-center gap-3"><img src="/img/logo.png" alt="max+" class="h-12 w-auto"><img src="/img/mascot.gif" alt="" class="sprite h-12 w-12"></div>
+  <div class="flex items-center justify-end gap-3"><i class="btn"></i><i class="btn"></i><i class="btn"></i><i class="led" title="Power"></i><i class="pwr"></i></div>
+</div>
 
 <!-- Hidden controls: appear when the cursor nears the bottom edge -->
 <div class="group fixed inset-x-0 bottom-0 z-30 flex h-24 items-end justify-center pb-6">
@@ -121,7 +118,7 @@ const ROWS = 4, FLIP_EVERY = 2500;
 let fresh = new Set(), justIn = new Set();   // fresh: big and marked New for a minute; justIn: develops once
 const tile = (n, big) => `<div class="tile${big ? ' big' : ''}${justIn.has(n) ? ' in' : ''}" data-name="${n}" title="Frame ${pad(photos.indexOf(n) + 1)}">
     <img src="/uploads/${n}" alt="Frame ${pad(photos.indexOf(n) + 1)}${shotAt(n) ? ', shot at ' + shotAt(n) : ''}">
-    <span class="num lcd px-2 py-0.5 font-pixel text-base">${pad(photos.indexOf(n) + 1)}</span>
+    <span class="num lcd px-2 py-1 font-pixel text-base">${pad(photos.indexOf(n) + 1)}</span>
     ${big ? '<span class="lcd absolute left-2 top-2 px-2 py-0.5 font-pixel text-lg text-flash">New</span>' : ''}</div>`;
 function renderWall() {
   $('#count').textContent = pad(photos.length);
