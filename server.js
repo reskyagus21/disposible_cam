@@ -55,6 +55,11 @@ app.use('/uploads', express.static(DIR));
 app.get(['/screen', '/layar'], (req, res) => res.sendFile(path.join(__dirname, 'public', 'screen.html')));
 
 app.get('/api/photos', (req, res) => res.json(view(owner(req.get('x-guest')))));
+// the address guests should open, for the QR code on the screen (the screen itself is often on localhost)
+app.get('/api/guest-url', (req, res) => {
+  const ip = lanIPs()[0];
+  res.json({ url: ip ? (secure ? `https://${ip}:${HTTPS_PORT}/` : `http://${ip}:${PORT}/`) : null });
+});
 
 app.post('/api/upload', (req, res) => {
   upload.array('photos', MAX)(req, res, err => {
