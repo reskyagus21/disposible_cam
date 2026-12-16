@@ -25,6 +25,8 @@
   <section class="shell mt-2 p-3 sm:p-4" aria-label="Camera">
     <div id="vf" class="viewfinder relative aspect-[4/5] overflow-hidden bg-ink sm:aspect-[4/3]">
       <video id="video" autoplay playsinline muted class="absolute inset-0 h-full w-full object-cover"></video>
+      <div id="lift" class="pointer-events-none absolute inset-0 mix-blend-screen"></div>
+      <div id="leak" class="pointer-events-none absolute inset-0 mix-blend-screen"></div>
       <div id="vig" class="pointer-events-none absolute inset-0"></div>
       <span id="stamp" class="stamp pointer-events-none absolute"></span>
       <div id="vfMsg" class="absolute inset-0 hidden flex-col items-center justify-center gap-4 p-6 text-center">
@@ -60,11 +62,11 @@
   <section class="mt-10 grid grid-cols-[1fr_auto] items-end gap-x-4">
     <h1 class="relative font-pixel text-5xl font-bold leading-[.95] sm:text-7xl"><span class="chrome">Disposable<br>Camera</span><svg viewBox="0 0 7 7" class="absolute -right-2 -top-4 h-6 w-6 text-pink sm:h-8 sm:w-8" shape-rendering="crispEdges" aria-hidden="true" fill="currentColor"><path d="M3 0h1v2H3zM3 5h1v2H3zM0 3h2v1H0zM5 3h2v1H5zM2 2h3v3H2z"/></svg></h1>
     <span class="relative"><svg viewBox="0 0 7 7" class="absolute -left-3 top-0 h-4 w-4 text-aqua" shape-rendering="crispEdges" aria-hidden="true" fill="currentColor"><path d="M3 0h1v2H3zM3 5h1v2H3zM0 3h2v1H0zM5 3h2v1H5zM2 2h3v3H2z"/></svg><img src="/img/mascot.gif" alt="" class="sprite w-24 sm:w-32"></span>
-    <p class="col-span-2 mt-4 max-w-[34ch] text-lg leading-snug text-navy">One roll of 10 frames, shared by everyone at the event. Every shot goes straight to the big screen.</p>
+    <p class="col-span-2 mt-4 max-w-[34ch] text-lg leading-snug text-navy">Everyone gets their own roll of 10 frames. Every shot goes straight to the big screen.</p>
   </section>
 
   <section class="mt-12">
-    <h2 class="font-pixel text-3xl font-bold"><span class="chrome">The roll</span></h2>
+    <h2 class="font-pixel text-3xl font-bold"><span class="chrome">Your roll</span></h2>
     <div class="film notch mt-5 px-3 py-8 sm:px-4">
       <ol id="grid" class="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-5"></ol>
     </div>
@@ -74,6 +76,9 @@
 <script>
 const MAX = 10, $ = s => document.querySelector(s);
 let photos = [], busy = false;
+// This phone's id: the server counts 10 frames per id, and shows each phone only its own roll
+const GUEST = localStorage.guest ||= Array.from(crypto.getRandomValues(new Uint8Array(16)), b => (b % 36).toString(36)).join('');
+const H = { 'x-guest': GUEST };
 const pad = i => String(i + 1).padStart(2, '0');
 const X = '<svg viewBox="0 0 6 6" class="h-3 w-3" shape-rendering="crispEdges" aria-hidden="true" fill="currentColor"><path d="M0 0h1v1H0zM1 1h1v1H1zM2 2h2v2H2zM4 1h1v1H4zM5 0h1v1H5zM1 4h1v1H1zM0 5h1v1H0zM4 4h1v1H4zM5 5h1v1H5z"/></svg>';
 
@@ -89,7 +94,7 @@ function render() {
   const left = MAX - photos.length, full = left <= 0;
   $('#left').textContent = String(left).padStart(2, '0');
   $('#shoot').setAttribute('aria-disabled', full || busy);
-  $('#shootText').textContent = full ? 'Roll is full' : busy ? 'Developing…' : 'Take photo';
+  $('#shootText').textContent = full ? 'Your roll is full' : busy ? 'Developing…' : 'Take photo';
   $('#file').disabled = full;
   $('#grid').innerHTML = Array.from({ length: MAX }, (_, i) => `<li>${photos[i] ? `
     <figure class="relative">
@@ -101,13 +106,13 @@ function render() {
 }
 
 const offline = () => msg('Can’t reach the camera server. Check you’re on the event Wi-Fi.', 1);
-async function load() { try { photos = await (await fetch('/api/photos')).json(); render(); } catch { offline(); } }
+async function load() { try { photos = await (await fetch('/api/photos', { headers: H })).json(); render(); } catch { offline(); } }
 
 async function send(list) {
   let files = [...list].filter(f => f.type.startsWith('image/'));
   const left = MAX - photos.length;
   if (!files.length) return msg('That isn’t a photo. Pick a JPG, PNG, WEBP or GIF.', 1);
-  if (left <= 0) return msg('The roll is full. Delete a frame to make room.', 1);
+  if (left <= 0) return msg('Your roll is full. Delete a frame to make room.', 1);
   const skipped = files.length - left;
   files = files.slice(0, left);
   const fd = new FormData();
@@ -115,19 +120,22 @@ async function send(list) {
   msg('Developing…');
   busy = true; render();
   try {
-    const r = await fetch('/api/upload', { method: 'POST', body: fd });
+    const r = await fetch('/api/upload', { method: 'POST', body: fd, headers: H });
     const d = await r.json();
     if (!r.ok) return msg(d.error, 1);
     photos = d; render();
-    msg(`${files.length} ${files.length > 1 ? 'photos' : 'photo'} added. They’re on the big screen now.` + (skipped > 0 ? ` ${skipped} didn’t fit on the roll.` : ''));
+    msg(`${files.length} ${files.length > 1 ? 'photos' : 'photo'} added. They’re on the big screen now.` + (skipped > 0 ? ` ${skipped} didn’t fit on your roll.` : ''));
   } catch { offline(); }
   finally { busy = false; render(); }
 }
 
 async function del(name, i) {
-  if (!confirm(`Delete frame ${pad(i)}? Everyone loses it from the roll.`)) return;
+  if (!confirm(`Delete frame ${pad(i)}? It also leaves the big screen.`)) return;
   try {
-    photos = await (await fetch('/api/photos/' + encodeURIComponent(name), { method: 'DELETE' })).json();
+    const r = await fetch('/api/photos/' + encodeURIComponent(name), { method: 'DELETE', headers: H });
+    const d = await r.json();
+    if (!r.ok) return msg(d.error, 1);
+    photos = d;
     render(); msg(`Frame ${pad(i)} deleted. There’s room for a new shot.`);
   } catch { offline(); }
 }
@@ -147,6 +155,8 @@ function vfMsg(text) {
 function setFilm(f) {
   film = f;
   video.style.filter = f.css;
+  $('#lift').style.background = `rgb(${f.lift.join(' ')})`;
+  $('#leak').style.background = leakCss(f.leak);
   $('#vig').style.background = f.vignette ? `radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / ${f.vignette}) 100%)` : '';
   $('#filmName').textContent = f.name;
   $('#filmNo').textContent = `${FILMS.indexOf(f) + 1}/${FILMS.length}`;
@@ -189,6 +199,12 @@ async function shoot() {
   const img = ctx.getImageData(0, 0, W, H);
   develop(img.data, film);
   ctx.putImageData(img, 0, 0);
+  if (film.leak) {                              // same glow as the preview's leak layer, screened on
+    const k = film.leak, x = k.x * W, y = k.y * H, g = ctx.createRadialGradient(x, y, 0, x, y, leakRadius(k, W, H));
+    g.addColorStop(0, `rgb(${k.rgb} / ${k.a})`); g.addColorStop(0.6, `rgb(${k.rgb} / 0)`);
+    ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'source-over';
+  }
   if (film.vignette) {                          // same ellipse as the preview's CSS gradient
     ctx.setTransform(W / 2 * Math.SQRT2, 0, 0, H / 2 * Math.SQRT2, W / 2, H / 2);
     const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
@@ -199,7 +215,9 @@ async function shoot() {
   await document.fonts.load(`${Math.round(H * 0.045)}px Silkscreen`);
   ctx.font = `${Math.round(H * 0.045)}px Silkscreen`;
   ctx.fillStyle = '#ff8a1f'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+  ctx.shadowColor = 'rgb(255 90 0 / .8)'; ctx.shadowBlur = H * 0.012;   // the LED date stamp glows into the film
   ctx.fillText(stampText(), W * 0.95, H * 0.96);
+  ctx.shadowBlur = 0;
 
   const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
   send([new File([blob], 'shot.jpg', { type: 'image/jpeg' })]);
@@ -217,7 +235,7 @@ const dz = $('#dz');
 ['dragenter', 'dragover'].forEach(t => dz.addEventListener(t, e => { e.preventDefault(); dz.classList.add('dragging'); }));
 ['dragleave', 'drop'].forEach(t => dz.addEventListener(t, e => { e.preventDefault(); dz.classList.remove('dragging'); }));
 dz.addEventListener('drop', e => send(e.dataTransfer.files));
-load(); setInterval(load, 10000);
+load();   // only this phone changes its own roll, so no polling
 </script>
 </body>
 </html>

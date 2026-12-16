@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { FILMS, matrix, develop, stampText } = require('../public/film.js');
+const { FILMS, matrix, develop, stampText, leakRadius } = require('../public/film.js');
 
 const px = (rgb, css, grain = 0) => { const d = new Uint8ClampedArray([...rgb, 255]); develop(d, { css, grain }); return [...d.slice(0, 3)]; };
 
@@ -17,3 +17,8 @@ test('filters chain left to right like CSS', () => {
 test('hue-rotate(0deg) is identity', () => assert.deepStrictEqual(px([30, 60, 90], 'hue-rotate(0deg)'), [30, 60, 90]));
 test('every film has a working chain', () => FILMS.forEach(f => assert.strictEqual(px([128, 128, 128], f.css).length, 3)));
 test('date stamp format', () => assert.strictEqual(stampText(new Date(2026, 11, 6)), "'26 12 06"));
+test('lift screens a colour over the image like mix-blend-mode: screen', () => {
+  const d = new Uint8ClampedArray([0, 255, 128, 255]); develop(d, { css: 'none', grain: 0, lift: [40, 40, 40] });
+  assert.deepStrictEqual([...d.slice(0, 3)], [40, 255, 148]);   // black lifts to the colour, white stays white
+});
+test('leak radius reaches the farthest corner', () => assert.strictEqual(leakRadius({ x: 1, y: 0 }, 300, 400), 500));

@@ -31,64 +31,15 @@ Install SDK-nya:
 npm install @vercel/blob
 ```
 
-## 2. Buat `api/index.js`
+## 2. Function Vercel: `api/index.js`
 
-File ini menggantikan `server.js` di Vercel. API-nya sama persis (`GET /api/photos`, `POST /api/upload`, `DELETE /api/photos/:name`), jadi frontend tidak perlu diubah.
+File ini sudah ada di repo dan menggantikan `server.js` di Vercel. API-nya sama (`GET /api/photos`, `POST /api/upload`, `DELETE /api/photos/:name`), tapi foto disimpan di Blob.
 
-```js
-const express = require('express');
-const multer = require('multer');
-const { put, list, del } = require('@vercel/blob');
-
-const app = express();
-const MAX = 10;                 // batas total foto
-const PREFIX = 'photos/';       // folder di Blob
-const EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' };
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 4 * 1024 * 1024, files: MAX },   // Vercel menolak body di atas 4,5 MB
-  fileFilter: (req, file, cb) => cb(null, !!EXT[file.mimetype]),
-});
-
-// Nama file diawali timestamp, jadi urut nama = urut waktu, dan layar membaca jam foto dari situ
-const photos = async () => (await list({ prefix: PREFIX, limit: 100 })).blobs
-  .map(b => b.pathname.slice(PREFIX.length)).sort();
-
-app.get('/api/photos', async (req, res) => {
-  try { res.json(await photos()); } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-app.post('/api/upload', (req, res) => {
-  upload.array('photos', MAX)(req, res, async err => {
-    try {
-      if (err) return res.status(400).json({ error: err.message });
-      const files = req.files || [];
-      const left = MAX - (await photos()).length;
-      if (!files.length) return res.status(400).json({ error: 'No valid photos. Use JPG, PNG, WEBP or GIF, up to 4 MB each.' });
-      if (files.length > left) return res.status(400).json({ error: `Only ${left} frames left on the roll.` });
-      await Promise.all(files.map(f => {
-        const name = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}${EXT[f.mimetype]}`;
-        return put(PREFIX + name, f.buffer, { access: 'public', contentType: f.mimetype, addRandomSuffix: false });
-      }));
-      res.json(await photos());
-    } catch (e) { res.status(500).json({ error: e.message }); }
-  });
-});
-
-app.delete('/api/photos/:name', async (req, res) => {
-  try {
-    if (req.get('x-crew-pin') !== process.env.CREW_PIN) return res.status(403).json({ error: 'Wrong crew PIN.' });
-    const name = req.params.name.replace(/[^\w.-]/g, '');
-    const { blobs } = await list({ prefix: PREFIX + name, limit: 1 });
-    if (blobs[0] && blobs[0].pathname === PREFIX + name) await del(blobs[0].url);
-    res.json(await photos());
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-module.exports = app;
-```
-
-Catatan: kalau `CREW_PIN` belum diisi, semua permintaan hapus ditolak. Ini sengaja, supaya tidak ada yang lupa memasang PIN.
+Aturannya:
+- **Batas 10 foto per tamu, bukan total.** Tiap HP membuat ID acak (disimpan di `localStorage`) dan mengirimnya di header `x-guest`. Nama file hanya memuat hash ID itu: `<waktu>-<hash>-<acak>.jpg`.
+- `GET /api/photos` dengan `x-guest` mengembalikan roll milik tamu itu. Tanpa header (dipakai layar besar), hasilnya semua foto.
+- **Tamu menghapus fotonya sendiri tanpa PIN.** Foto siapa pun bisa dihapus dari layar besar dengan header `x-crew-pin` yang cocok dengan `CREW_PIN`.
+- Kalau `CREW_PIN` belum diisi, crew tidak bisa menghapus foto orang lain.
 
 ## 3. Buat `vercel.json`
 
@@ -121,26 +72,11 @@ uploads/
 node_modules/
 ```
 
-## 4. Tambahkan PIN di tombol hapus
+## 4. Hapus foto oleh crew
 
-Di `public/index.html`, ganti fungsi `del()` dengan versi ini. PIN diminta sekali, lalu diingat sampai tab ditutup:
+Di layar besar (`/screen`), arahkan kursor ke tepi bawah lalu klik **Delete this photo**, atau tekan tombol **D**. Foto yang sedang tampil di panggung akan dihapus. PIN diminta sekali, lalu diingat sampai tab ditutup.
 
-```js
-async function del(name, i) {
-  if (!confirm(`Delete frame ${pad(i)}? Everyone loses it from the roll.`)) return;
-  const pin = sessionStorage.pin || prompt('Crew PIN');
-  if (!pin) return;
-  try {
-    const r = await fetch('/api/photos/' + encodeURIComponent(name), { method: 'DELETE', headers: { 'x-crew-pin': pin } });
-    if (r.status === 403) { delete sessionStorage.pin; return msg('Wrong crew PIN.', true); }
-    sessionStorage.pin = pin;
-    photos = await r.json();
-    render(); msg(`Frame ${pad(i)} deleted. There’s room for a new shot.`);
-  } catch { offline(); }
-}
-```
-
-Mode laptop (`server.js`) mengabaikan header ini, jadi tetap jalan seperti biasa.
+Di mode laptop (`npm start`), PIN crew diambil dari env `CREW_PIN`. Kalau env itu tidak diisi, PIN dibuat acak setiap server dijalankan dan ditampilkan di terminal.
 
 ## 5. Deploy
 
@@ -160,13 +96,15 @@ Link yang dibagikan:
 
 - [ ] Halaman tamu terbuka tanpa peringatan sertifikat dan kamera langsung aktif
 - [ ] Ambil 1 foto, lalu foto itu muncul di `/screen` dalam beberapa detik
-- [ ] Hapus foto: muncul prompt PIN, PIN salah ditolak, PIN benar berhasil menghapus
+- [ ] Tamu bisa menghapus fotonya sendiri tanpa PIN
+- [ ] Di layar besar, hapus dengan PIN salah ditolak dan dengan PIN benar berhasil
+- [ ] HP kedua tetap punya 10 frame sendiri
 - [ ] Upload dari galeri dengan file di atas 4 MB menampilkan pesan error, bukan halaman rusak
 - [ ] Penghitung "frames left" benar setelah refresh
 
 ## Hal yang perlu diketahui
 
-- **Kuota Blob.** Layar besar mengecek foto baru tiap 4 detik dan HP tamu tiap 10 detik. Tiap pengecekan memanggil `list()` di Blob, yang dihitung sebagai *advanced operation*. Satu layar saja menghasilkan sekitar 900 panggilan per jam, ditambah tiap HP tamu yang membuka halaman. Cek kuota paket di dashboard Vercel (Storage → Blob → Usage) sebelum acara. Kalau mepet, naikkan interval polling di `screen.html` dan `index.html`.
-- **Batas 10 foto tidak 100% ketat.** Kalau dua tamu upload di detik yang sama saat sisa 1 frame, roll bisa berisi 11 foto. Untuk acara kantor ini wajar diterima.
+- **Kuota Blob.** Layar besar mengecek foto baru tiap 4 detik, sekitar 900 panggilan `list()` per jam. Panggilan ini dihitung sebagai *advanced operation*. HP tamu hanya memanggil `list()` saat halaman dibuka, upload dan hapus. Cek kuota paket di dashboard Vercel (Storage → Blob → Usage) sebelum acara. Kalau mepet, naikkan interval polling di `screen.html` dan `index.html`.
+- **Batas 10 foto per HP, bukan per orang.** Tamu yang membuka browser lain atau mode incognito mendapat roll baru. Untuk acara kantor ini wajar diterima.
 - **Butuh internet.** Versi Vercel tidak jalan offline. Kalau Wi-Fi venue tidak bisa diandalkan, pakai mode laptop (`npm start`) seperti di Readme.
-- **Mengosongkan roll untuk acara berikutnya:** hapus semua file di folder `photos/` lewat dashboard Blob, atau hapus satu per satu dari halaman tamu dengan PIN.
+- **Mengosongkan roll untuk acara berikutnya:** hapus semua file di folder `photos/` lewat dashboard Blob, atau hapus satu per satu dari layar besar dengan PIN.

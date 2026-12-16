@@ -1,11 +1,19 @@
-// Disposable-camera film looks. `css` styles the live preview on <video>;
-// matrix() bakes the exact same CSS filter chain into the saved photo (canvas ctx.filter is missing on older iOS).
+// Analog disposable-camera looks. Each layer is baked into the saved photo exactly as the live preview shows it:
+// css    colour chain on <video>; matrix() bakes it (canvas ctx.filter is missing on older iOS)
+// lift   faded film blacks: a colour screened over the image (preview: a div with mix-blend-mode: screen)
+// leak   light leak: a warm glow screened in from an edge, at x/y (0..1) of the frame
+// grain, vignette: film grain strength and corner darkening
 const FILMS = [
-  { id: 'sunny', name: 'Sunny 200', css: 'sepia(0.25) saturate(1.35) contrast(1.08) brightness(1.04)', grain: 14, vignette: 0.4 },
-  { id: 'green', name: 'Green 400', css: 'saturate(1.15) hue-rotate(-10deg) contrast(1.12) brightness(1.02)', grain: 16, vignette: 0.4 },
-  { id: 'flash', name: 'Flash', css: 'brightness(1.18) contrast(1.3) saturate(1.15)', grain: 12, vignette: 0.55 },
-  { id: 'mono', name: 'Mono 400', css: 'grayscale(1) contrast(1.35) brightness(1.05)', grain: 20, vignette: 0.45 },
-  { id: 'plain', name: 'Plain', css: 'none', grain: 0, vignette: 0 },
+  { id: 'daylight', name: 'Daylight 400', css: 'sepia(0.18) saturate(1.3) contrast(0.95) brightness(1.05)', lift: [26, 16, 0],
+    leak: { x: 1, y: 0, rgb: '255 110 30', a: 0.35 }, grain: 24, vignette: 0.45 },
+  { id: 'flash', name: 'Night flash', css: 'brightness(1.15) contrast(1.25) saturate(1.1) hue-rotate(-4deg)', lift: [6, 8, 18],
+    leak: null, grain: 20, vignette: 0.7 },
+  { id: 'expired', name: 'Expired', css: 'sepia(0.3) saturate(0.9) hue-rotate(-12deg) contrast(0.85) brightness(1.08)', lift: [38, 18, 30],
+    leak: { x: 0, y: 1, rgb: '255 50 60', a: 0.45 }, grain: 32, vignette: 0.5 },
+  { id: 'cool', name: 'Cool 400', css: 'saturate(1.1) hue-rotate(-8deg) contrast(1.02) brightness(1.02)', lift: [0, 22, 18],
+    leak: { x: 0, y: 0, rgb: '255 170 60', a: 0.25 }, grain: 24, vignette: 0.45 },
+  { id: 'bw', name: 'B&W 400', css: 'grayscale(1) contrast(1.2) brightness(1.04)', lift: [20, 20, 20],
+    leak: null, grain: 34, vignette: 0.5 },
 ];
 
 const I = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]];
@@ -46,18 +54,23 @@ function matrix(css) {
   return [...css.matchAll(/([a-z-]+)\(([-\d.]+)(?:deg)?\)/g)].reduce((M, m) => mul(op(m[1], +m[2]), M), I);
 }
 
-// Bake a film into RGBA pixels in place (Uint8ClampedArray clamps for us)
+// Bake colour, lift and grain into RGBA pixels in place (Uint8ClampedArray clamps for us)
 function develop(data, film, rand = Math.random) {
-  const M = matrix(film.css), g = film.grain;
+  const M = matrix(film.css), g = film.grain, L = film.lift || [0, 0, 0];
+  const screen = (v, l) => { v = Math.min(255, Math.max(0, v)); return v + l * (1 - v / 255); };   // CSS mix-blend-mode: screen
   for (let i = 0; i < data.length; i += 4) {
     const r = data[i], gr = data[i + 1], b = data[i + 2], n = g ? (rand() - 0.5) * g : 0;
-    data[i] = M[0][0] * r + M[0][1] * gr + M[0][2] * b + M[0][3] * 255 + n;
-    data[i + 1] = M[1][0] * r + M[1][1] * gr + M[1][2] * b + M[1][3] * 255 + n;
-    data[i + 2] = M[2][0] * r + M[2][1] * gr + M[2][2] * b + M[2][3] * 255 + n;
+    data[i] = screen(M[0][0] * r + M[0][1] * gr + M[0][2] * b + M[0][3] * 255, L[0]) + n;
+    data[i + 1] = screen(M[1][0] * r + M[1][1] * gr + M[1][2] * b + M[1][3] * 255, L[1]) + n;
+    data[i + 2] = screen(M[2][0] * r + M[2][1] * gr + M[2][2] * b + M[2][3] * 255, L[2]) + n;
   }
 }
+
+// Light leak as a CSS gradient (preview) and its radius in px (bake): a circle reaching the farthest corner, fading by 60%
+const leakCss = k => k ? `radial-gradient(circle farthest-corner at ${k.x * 100}% ${k.y * 100}%, rgb(${k.rgb} / ${k.a}), transparent 60%)` : '';
+const leakRadius = (k, W, H) => Math.hypot(Math.max(k.x, 1 - k.x) * W, Math.max(k.y, 1 - k.y) * H);
 
 // Orange date stamp, the way disposable cameras print it: '26 12 16
 const stampText = (d = new Date()) => `'${String(d.getFullYear()).slice(2)} ${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getDate()).padStart(2, '0')}`;
 
-if (typeof module !== 'undefined') module.exports = { FILMS, matrix, develop, stampText };
+if (typeof module !== 'undefined') module.exports = { FILMS, matrix, develop, stampText, leakCss, leakRadius };

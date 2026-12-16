@@ -11,12 +11,15 @@
 <style>
   /* Darkroom under a safelight */
   body { background: conic-gradient(rgb(255 255 255 / .03) 25%, transparent 0 50%, rgb(255 255 255 / .03) 0 75%, transparent 0) 0 0 / 4px 4px, linear-gradient(180deg, var(--night), #172a74); }
-  /* The roll: 10 square slots, sized from the screen height so all of them always fit */
-  .roll ol { grid-template-columns: repeat(2, auto); grid-template-rows: repeat(5, minmax(0, 1fr)); }
-  .roll li { position: relative; height: 100%; aspect-ratio: 1; background: var(--night); display: grid; place-items: center; }
-  .roll li.on { box-shadow: 0 -4px 0 var(--lcd), 0 4px 0 var(--lcd), -4px 0 0 var(--lcd), 4px 0 0 var(--lcd); z-index: 1; }
-  /* The featured photo sits on a pixel LCD inside the silver frame */
-  .screen { background: conic-gradient(rgb(143 240 255 / .05) 25%, transparent 0 50%, rgb(143 240 255 / .05) 0 75%, transparent 0) 0 0 / 4px 4px, var(--night); }
+  /* Gallery wall: square prints, tile size set from the photo count so the page always fits */
+  #wall { grid-template-columns: repeat(var(--cols), var(--tile)); grid-auto-rows: var(--tile); gap: 24px; place-content: center; }
+  .tile { position: relative; padding: 8px 8px 32px; cursor: pointer; }
+  .tile img, .tile canvas { display: block; width: 100%; height: 100%; object-fit: cover; background: var(--ink); image-rendering: auto; }
+  .tile canvas { position: absolute; inset: 8px 8px 32px; width: calc(100% - 16px); height: calc(100% - 40px); }
+  .tile.new { --bezel: var(--lcd); }
+  .tile.in { animation: drop .5s steps(5) both; }
+  @keyframes drop { from { transform: translateY(-24px); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .tile.in { animation: none; } }
 </style>
 </head>
 <body class="flex h-screen flex-col overflow-hidden antialiased">
@@ -30,29 +33,15 @@
       <span class="whitespace-nowrap font-pixel text-lg opacity-80">Next pick</span><b id="timer" class="text-3xl font-normal">10:00</b>
     </div>
     <div class="lcd flex items-baseline gap-3 px-5 py-3">
-      <span class="whitespace-nowrap font-pixel text-lg opacity-80">Frames</span><b id="count" class="text-3xl font-normal">00/10</b>
+      <span class="whitespace-nowrap font-pixel text-lg opacity-80">Frames</span><b id="count" class="text-3xl font-normal">00</b>
     </div>
   </div>
 </header>
 
 <main class="relative min-h-0 flex-1">
-  <div id="wall" class="absolute inset-0 hidden grid-cols-[minmax(0,1fr)_auto] gap-10 p-8">
-    <!-- Featured photo: silver handheld, pixel screen -->
-    <section class="shell flex min-h-0 min-w-0 flex-col p-4" aria-label="Featured photo">
-      <div id="stageBox" class="screen notch relative grid min-h-0 flex-1 place-items-center overflow-hidden">
-        <canvas id="stageCv" role="img" aria-label="Featured photo" class="block"></canvas>
-        <span id="justIn" class="lcd absolute left-6 top-6 hidden px-4 py-2 font-pixel text-2xl font-semibold text-flash">New shot</span>
-      </div>
-      <div class="flex items-baseline justify-between gap-6 px-2 pt-4">
-        <p id="stageCap" class="font-pixel text-4xl font-bold text-navy"></p>
-        <p id="stageTime" class="font-pixel text-2xl text-navy/70"></p>
-      </div>
-    </section>
-    <!-- The roll: every frame, filled or not -->
-    <section class="roll film notch min-h-0 px-5 py-9" aria-label="The roll">
-      <ol id="roll" class="grid h-full gap-4"></ol>
-    </section>
-  </div>
+  <!-- Gallery: every photo as a print, newest first; pages turn when they don't all fit -->
+  <ol id="wall" class="absolute inset-0 hidden p-10" aria-label="All photos"></ol>
+  <p id="pageNo" class="lcd absolute bottom-4 right-6 hidden px-3 py-1 text-sm"></p>
   <div id="empty" class="absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
     <img src="/img/mascot.gif" alt="" class="sprite w-48">
     <p class="mt-8 font-pixel text-6xl font-bold"><span class="chrome-light">Waiting for the first photo</span></p>
@@ -65,7 +54,7 @@
   <div class="bubble flex items-center gap-4 px-5 py-3 opacity-0 transition duration-300 focus-within:opacity-100 group-hover:opacity-100">
     <button id="spinNow" class="gel px-5 py-2 text-sm">Pick a photo now</button>
     <button id="full" class="orb px-5 py-2 text-sm">Full screen</button>
-    <span class="flex items-center gap-2 text-sm text-navy/70"><kbd>R</kbd> pick <kbd>F</kbd> full screen <kbd>Esc</kbd> close</span>
+    <span class="flex items-center gap-2 text-sm text-navy/70"><kbd>R</kbd> pick <kbd>F</kbd> full screen <kbd>Esc</kbd> close · click a photo to delete it</span>
   </div>
 </div>
 
@@ -83,7 +72,7 @@
 
 <script>
 const $ = s => document.querySelector(s);
-const MAX = 10, pad = n => String(n).padStart(2, '0');
+const pad = n => String(n).padStart(2, '0');
 let photos = [], sig = '';
 $('#url').textContent = location.origin;
 
@@ -94,7 +83,7 @@ const loadImg = n => cache[n] ||= new Promise(r => { const i = new Image(); i.on
 // Upload names start with Date.now(), so the time the photo was taken is in the name
 const shotAt = n => { const t = parseInt(n, 10); return t ? new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''; };
 
-/* Pixel renderer shared by the stage and the random pick: block = size of one "pixel" in CSS px, 1 = sharp */
+/* Pixel renderer for the random pick: block = size of one "pixel" in CSS px, 1 = sharp */
 const small = document.createElement('canvas'), sctx = small.getContext('2d');
 function pixelDraw(cv, img, block, maxW, maxH) {
   if (!img.naturalWidth) return;
@@ -110,51 +99,91 @@ function pixelDraw(cv, img, block, maxW, maxH) {
   ctx.drawImage(small, 0, 0, small.width, small.height, 0, 0, cv.width, cv.height);
 }
 
-/* The roll: all 10 slots, the featured one marked */
-function renderRoll() {
-  $('#count').textContent = `${pad(photos.length)}/${MAX}`;
+/* Gallery wall: newest first. The tile size comes from the screen and the count, never smaller than MIN;
+   when the photos don't fit at MIN, they're split into pages that turn every PAGE ms */
+const MIN = 200, GAP = 24, PAD = 80, CAPTION = 24, PAGE = 12000;
+let page = 0, pageTimer, fresh = new Set(), justIn = new Set();   // fresh: marked New for a minute; justIn: develops once
+function fit(n) {
+  const W = $('main').clientWidth - PAD, H = $('main').clientHeight - PAD;
+  let best = { cols: 1, tile: 0 };
+  for (let c = 1; c <= n; c++) {
+    const rows = Math.ceil(n / c), tile = Math.floor(Math.min((W - GAP * (c - 1)) / c, (H - GAP * (rows - 1)) / rows - CAPTION));
+    if (tile > best.tile) best = { cols: c, tile };
+  }
+  return best;
+}
+function perPage() {   // how many prints fit at the minimum size
+  const W = $('main').clientWidth - PAD, H = $('main').clientHeight - PAD;
+  return Math.max(1, Math.floor((W + GAP) / (MIN + GAP)) * Math.floor((H + GAP) / (MIN + CAPTION + GAP)));
+}
+function renderWall() {
+  $('#count').textContent = pad(photos.length);
   $('#empty').style.display = photos.length ? 'none' : '';
   $('#wall').style.display = photos.length ? 'grid' : '';
-  $('#roll').innerHTML = Array.from({ length: MAX }, (_, i) => `<li class="${i === feat ? 'on' : ''}">${photos[i]
-    ? `<img src="/uploads/${photos[i]}" alt="Frame ${pad(i + 1)}" class="absolute inset-0 h-full w-full object-cover">`
-    : `<span class="font-label text-3xl text-lcd/25">${pad(i + 1)}</span>`}<span class="lcd absolute bottom-0 left-0 px-1.5 py-0.5 text-xs">${pad(i + 1)}</span></li>`).join('');
+  const per = perPage(), pages = Math.max(1, Math.ceil(photos.length / per));
+  page = Math.min(page, pages - 1);
+  const newest = photos.map((n, i) => [n, i]).reverse().slice(page * per, page * per + per);
+  const { cols, tile } = fit(newest.length);
+  $('#wall').style.setProperty('--cols', cols);
+  $('#wall').style.setProperty('--tile', tile + 'px');
+  $('#wall').innerHTML = newest.map(([n, i]) => `<li class="tile print notch${fresh.has(n) ? ' new' : ''}${justIn.has(n) ? ' in' : ''}" data-name="${n}" title="Frame ${pad(i + 1)}">
+    <img src="/uploads/${n}" alt="Frame ${pad(i + 1)}${shotAt(n) ? ', shot at ' + shotAt(n) : ''}">
+    <span class="absolute inset-x-2 bottom-1 flex justify-between font-label text-sm text-navy"><span>${pad(i + 1)}</span><span class="text-navy/60">${shotAt(n)}</span></span>
+    ${fresh.has(n) ? '<span class="lcd absolute -top-3 left-3 px-2 py-0.5 font-pixel text-base text-flash">New</span>' : ''}</li>`).join('');
+  $('#pageNo').classList.toggle('hidden', pages < 2);
+  $('#pageNo').textContent = `Page ${page + 1}/${pages}`;
+  clearTimeout(pageTimer);
+  if (pages > 1) pageTimer = setTimeout(() => { page = (page + 1) % pages; renderWall(); }, PAGE);
+  if (!calm) $('#wall').querySelectorAll('.tile.in').forEach(develop);
+  justIn.clear();
 }
-
-/* Stage: each photo in turn for 7 seconds, developing from big pixels; a new upload jumps the queue */
-const HOLD = 7000, stageCv = $('#stageCv');
-let feat = -1, featRun = 0, featTimer;
-const stageSize = () => [$('#stageBox').clientWidth - 48, $('#stageBox').clientHeight - 48];
-async function feature(i, isNew = false) {
-  const id = ++featRun, name = photos[i];
-  clearTimeout(featTimer);
-  if (!name) return;
-  feat = i; renderRoll();
-  $('#stageCap').textContent = `Frame ${pad(i + 1)} of ${pad(photos.length)}`;
-  $('#stageTime').textContent = shotAt(name) && `Shot at ${shotAt(name)}`;
-  $('#justIn').classList.toggle('hidden', !isNew);
-  const img = await loadImg(name);
-  for (const b of calm ? [1] : [32, 16, 8, 4, 2, 1]) {
-    if (id !== featRun) return;
-    pixelDraw(stageCv, img, b, ...stageSize());
-    if (b > 1) await sleep(90);
+// a new print develops from big pixels to sharp, like the camera's viewfinder
+async function develop(li) {
+  const img = await loadImg(li.dataset.name), cv = document.createElement('canvas'), box = li.querySelector('img');
+  const w = box.clientWidth, h = box.clientHeight, side = Math.min(img.naturalWidth, img.naturalHeight);
+  if (!side || !w) return;
+  li.appendChild(cv);
+  cv.width = w; cv.height = h;
+  const ctx = cv.getContext('2d'), sx = (img.naturalWidth - side) / 2, sy = (img.naturalHeight - side) / 2;
+  for (const b of [32, 16, 8, 4, 2]) {
+    small.width = Math.max(1, Math.round(w / b)); small.height = Math.max(1, Math.round(h / b));
+    sctx.drawImage(img, sx, sy, side, side, 0, 0, small.width, small.height);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(small, 0, 0, small.width, small.height, 0, 0, w, h);
+    await sleep(140);
   }
-  featTimer = setTimeout(() => feature((feat + 1) % photos.length), isNew ? HOLD * 2 : HOLD);
+  cv.remove();
 }
-addEventListener('resize', () => feat >= 0 && loadImg(photos[feat]).then(img => pixelDraw(stageCv, img, 1, ...stageSize())));
+addEventListener('resize', renderWall);
 
 async function refresh() {
   try {
     const d = await (await fetch('/api/photos')).json();
     if (d.join() === sig) return;
-    const fresh = d.filter(n => !photos.includes(n)), first = !sig;
+    const first = !sig, added = d.filter(n => !photos.includes(n));
     sig = d.join(); photos = d;
-    if (!photos.length) { feat = -1; clearTimeout(featTimer); return renderRoll(); }
-    renderRoll();
-    if (fresh.length && !first) feature(photos.indexOf(fresh[fresh.length - 1]), true);
-    else if (feat < 0 || feat >= photos.length || first) feature(first ? photos.length - 1 : 0);
+    if (!first && added.length) {   // new shots: back to page 1, marked "New" for a minute
+      page = 0;
+      added.forEach(n => { fresh.add(n); justIn.add(n); setTimeout(() => { fresh.delete(n); document.querySelector(`.tile[data-name="${n}"]`)?.classList.remove('new'); document.querySelector(`.tile[data-name="${n}"] .lcd`)?.remove(); }, 60000); });
+    }
+    renderWall();
   } catch {}
 }
 refresh(); setInterval(refresh, 4000);
+
+/* Crew only: click a print to delete it, with the crew PIN */
+$('#wall').addEventListener('click', async e => {
+  const name = e.target.closest('.tile')?.dataset.name;
+  if (!name || !confirm(`Delete frame ${pad(photos.indexOf(name) + 1)} from the roll?`)) return;
+  const pin = sessionStorage.pin || prompt('Crew PIN');
+  if (!pin) return;
+  const r = await fetch('/api/photos/' + encodeURIComponent(name), { method: 'DELETE', headers: { 'x-crew-pin': pin } }).catch(() => null);
+  if (!r) return alert('Can’t reach the camera server.');
+  if (r.status === 403) { delete sessionStorage.pin; return alert('Wrong crew PIN.'); }
+  sessionStorage.pin = pin;
+  photos = await r.json(); sig = photos.join();
+  renderWall();
+});
 
 /* Random pick every 10 minutes */
 const EVERY = 10 * 60 * 1000;
@@ -188,14 +217,16 @@ async function showRandom() {
   $('#spot').style.display = 'flex';
   title.textContent = 'Shuffling the roll…';
   cap.textContent = '';
+  // shuffle through at most 12 photos so a big roll doesn't load every image first
+  const reel = photos.filter(n => n !== winner).sort(() => Math.random() - .5).slice(0, 12).concat(winner);
   const imgs = {};
-  await Promise.all(photos.map(async n => { imgs[n] = await loadImg(n); }));
+  await Promise.all(reel.map(async n => { imgs[n] = await loadImg(n); }));
   if (id !== run) return;
 
   if (!calm) {
     let prev = '';
     for (let i = 0; i < 22; i++) {               // slot-machine shuffle, slowing down
-      prev = pick(prev);
+      prev = reel[i % reel.length];
       draw(imgs[prev], 16);
       cap.textContent = `Frame ${pad(photos.indexOf(prev) + 1)}`;
       card.style.transform = `translate(${snap(rnd(-12, 12))}px,${snap(rnd(-8, 8))}px)`;
@@ -220,8 +251,6 @@ async function showRandom() {
   closeTimer = setTimeout(closeSpot, 10000);
 }
 function closeSpot() { run++; clearTimeout(closeTimer); $('#spot').style.display = 'none'; }
-// the stage waits while the random pick is open, then carries on
-new MutationObserver(() => { if ($('#spot').style.display === 'none' && feat >= 0) feature(feat); else clearTimeout(featTimer); }).observe($('#spot'), { attributes: true, attributeFilter: ['style'] });
 
 function tick() {
   const left = Math.max(0, next - Date.now());

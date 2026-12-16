@@ -11,6 +11,9 @@ Terminal akan menampilkan alamatnya:
 # Pengaturan port
 Port diatur lewat environment variable: `PORT` (default 3000) dan `HTTPS_PORT` (default 3443). Sertifikat tersimpan di folder `certs/` (tidak ikut di-commit). Hapus folder itu kalau IP laptop berubah, nanti dibuat ulang saat `npm start`.
 
+# Roll dan hapus foto
+Tiap HP tamu punya roll sendiri berisi 10 frame, dan semua foto tampil di layar besar. Tamu bisa menghapus fotonya sendiri. Crew bisa menghapus foto mana pun dari layar besar: arahkan kursor ke tepi bawah lalu klik **Delete this photo**, atau tekan **D**. PIN crew diambil dari env `CREW_PIN`. Kalau tidak diisi, PIN dibuat acak setiap server dijalankan dan ditampilkan di terminal.
+
 # Tampilan (CSS)
 CSS dan font sudah tersimpan lokal, jadi bisa dipakai tanpa internet.
 Kalau mengubah class Tailwind di public/*.html, jalankan `npm run build:css`.

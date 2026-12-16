@@ -69,7 +69,7 @@ img.sprite, .sprite img { image-rendering: pixelated; }
 .film.notch { --bezel: var(--film); }
 
 /* Orange date stamp; scales with the viewfinder so the preview matches the saved photo */
-.stamp { right: 5%; bottom: 4%; color: #ff8a1f; font-family: 'Silkscreen', monospace; font-size: 4.5cqh; line-height: 1; }
+.stamp { right: 5%; bottom: 4%; color: #ff8a1f; font-family: 'Silkscreen', monospace; font-size: 4.5cqh; line-height: 1; text-shadow: 0 0 1.2cqh rgb(255 90 0 / .8); }
 
 kbd { display: inline-block; min-width: 1.6em; padding: 0 .4em; background: #fff; color: var(--navy); font: 400 .8em/1.6 'Silkscreen', monospace; text-align: center; box-shadow: inset 0 -2px 0 var(--lo), 0 0 0 2px var(--navy); }
 

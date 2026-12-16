@@ -5,9 +5,10 @@ const path = require('path');
 const os = require('os');
 const https = require('https');
 const { execFileSync } = require('child_process');
+const crypto = require('crypto');
 
 const app = express();
-const MAX = 10;                                   // batas total foto
+const MAX = 10;                                   // batas foto per tamu (per HP)
 const DIR = path.join(__dirname, 'uploads');      // folder penyimpanan foto
 fs.mkdirSync(DIR, { recursive: true });
 
@@ -18,6 +19,12 @@ const upload = multer({
   fileFilter: (req, file, cb) => cb(null, !!EXT[file.mimetype]),
 });
 const list = () => fs.readdirSync(DIR).filter(f => /\.(jpe?g|png|webp|gif)$/i.test(f)).sort();
+// Each phone sends a random id; photo names carry only its hash: `${time}-${owner}-${rand}.ext`
+const owner = id => /^[a-z0-9]{8,32}$/.test(id || '') ? crypto.createHash('sha256').update(id).digest('hex').slice(0, 12) : '';
+const ownedBy = (n, me) => n.split('-')[1] === me;
+// Crew PIN for deleting any photo from the big screen; made up per run when not set
+const CREW_PIN = process.env.CREW_PIN || String(crypto.randomInt(100000, 1000000));
+const view = me => me ? list().filter(n => ownedBy(n, me)) : list();   // a guest sees their own roll, the screen sees all
 
 const PORT = process.env.PORT || 3000;
 const HTTPS_PORT = process.env.HTTPS_PORT || 3443;
@@ -47,27 +54,31 @@ app.use('/uploads', express.static(DIR));
 
 app.get(['/screen', '/layar'], (req, res) => res.sendFile(path.join(__dirname, 'public', 'screen.html')));
 
-app.get('/api/photos', (req, res) => res.json(list()));
+app.get('/api/photos', (req, res) => res.json(view(owner(req.get('x-guest')))));
 
 app.post('/api/upload', (req, res) => {
   upload.array('photos', MAX)(req, res, err => {
     if (err) return res.status(400).json({ error: err.message });
-    const files = req.files || [];
-    const left = MAX - list().length;
+    const files = req.files || [], me = owner(req.get('x-guest'));
+    if (!me) return res.status(400).json({ error: 'Reload the page and try again.' });
+    const left = MAX - view(me).length;
     if (!files.length) return res.status(400).json({ error: 'No valid photos. Use JPG, PNG, WEBP or GIF, up to 8 MB each.' });
-    if (files.length > left) return res.status(400).json({ error: `Only ${left} frames left on the roll.` });
+    if (files.length > left) return res.status(400).json({ error: left ? `Only ${left} frames left on your roll.` : 'Your roll is full.' });
     files.forEach(f => {
-      const name = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}${EXT[f.mimetype]}`;
+      const name = `${Date.now()}-${me}-${Math.random().toString(36).slice(2, 8)}${EXT[f.mimetype]}`;
       fs.writeFileSync(path.join(DIR, name), f.buffer);
     });
-    res.json(list());
+    res.json(view(me));
   });
 });
 
 app.delete('/api/photos/:name', (req, res) => {
-  const file = path.join(DIR, path.basename(req.params.name));
-  if (fs.existsSync(file)) fs.unlinkSync(file);
-  res.json(list());
+  const name = path.basename(req.params.name), me = owner(req.get('x-guest'));
+  const crew = req.get('x-crew-pin') === CREW_PIN;
+  if (!crew && !(me && ownedBy(name, me))) return res.status(403).json({ error: 'You can only delete your own photos.' });
+  const file = path.join(DIR, name);
+  if (name !== '.gitkeep' && fs.existsSync(file)) fs.unlinkSync(file);
+  res.json(view(me));
 });
 
 app.listen(PORT, '0.0.0.0', () => {        // 0.0.0.0 = reachable from other devices on the network
@@ -76,6 +87,7 @@ app.listen(PORT, '0.0.0.0', () => {        // 0.0.0.0 = reachable from other dev
     console.log(`For guests     : ${secure ? `https://${ip}:${HTTPS_PORT}/` : `http://${ip}:${PORT}/`}`);
     console.log(`For the screen : http://${ip}:${PORT}/screen`);
   });
+  console.log(`Crew PIN       : ${CREW_PIN}  (deletes any photo from the big screen)`);
 }).on('error', e => {
   console.error(e.code === 'EADDRINUSE'
     ? `Port ${PORT} is already in use by an old server. Close the old terminal (Ctrl+C), then run npm start again.`

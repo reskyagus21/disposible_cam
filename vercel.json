@@ -1,0 +1,12 @@
+{
+  "framework": null,
+  "buildCommand": "npm run build:css",
+  "outputDirectory": "public",
+  "cleanUrls": true,
+  "regions": ["sin1"],
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api" },
+    { "source": "/uploads/:name", "destination": "https://l17n9ytqzn9p9fnn.public.blob.vercel-storage.com/photos/:name" },
+    { "source": "/layar", "destination": "/screen" }
+  ]
+}
