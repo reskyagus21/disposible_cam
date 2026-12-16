@@ -91,22 +91,19 @@
 <!-- Hidden controls: appear when the cursor nears the bottom edge -->
 <div class="group fixed inset-x-0 bottom-0 z-30 flex h-24 items-end justify-center pb-6">
   <div class="bubble flex items-center gap-4 px-5 py-3 opacity-0 transition duration-300 focus-within:opacity-100 group-hover:opacity-100">
-    <button id="spinNow" class="gel px-5 py-2 text-sm">Pick a photo now</button>
+    <button id="spinNow" class="gel px-5 py-2 text-sm">Pick 3 photos now</button>
     <button id="full" class="orb px-5 py-2 text-sm">Full screen</button>
     <span class="flex items-center gap-2 text-sm text-navy/70"><kbd>R</kbd> pick <kbd>F</kbd> full screen <kbd>Esc</kbd> close · click a photo to delete it</span>
   </div>
 </div>
 
-<!-- Random pick: shuffles the roll, then develops the winner from big pixels to sharp -->
-<div id="spot" style="display:none" class="fixed inset-0 z-50 flex-col items-center justify-center overflow-hidden bg-night/95 p-6" role="dialog" aria-modal="true" aria-label="Random photo">
-  <p id="spotTitle" class="chrome-light mb-10 text-center font-pixel text-[clamp(28px,6vw,72px)] font-bold">Shuffling the roll…</p>
-  <figure id="spotCard" class="print notch relative p-4 pb-16">
-    <canvas id="spotCv" role="img" aria-label="Random photo" class="block bg-ink"></canvas>
-    <figcaption id="spotCap" class="absolute inset-x-0 bottom-4 text-center font-pixel text-2xl font-semibold text-navy"></figcaption>
-  </figure>
+<!-- Random pick: three prints shuffle like slot reels, stop one by one, and each develops from big pixels to sharp -->
+<div id="spot" style="display:none" class="fixed inset-0 z-50 flex-col items-center justify-center overflow-hidden bg-night/95 p-6" role="dialog" aria-modal="true" aria-label="Three random photos">
+  <p id="spotTitle" class="chrome-light mb-12 text-center font-pixel text-[clamp(28px,6vw,72px)] font-bold">Shuffling the roll…</p>
+  <div id="spotCards" class="flex flex-col items-center justify-center gap-10 min-[760px]:flex-row"></div>
   <div id="burst" class="pointer-events-none absolute inset-0"></div>
   <div id="flash" class="pointer-events-none absolute inset-0 bg-cream opacity-0"></div>
-  <img src="/img/mascot.gif" alt="" class="sprite absolute bottom-8 right-8 h-32 w-32">
+  <img src="/img/mascot.gif" alt="" class="sprite hide-sm absolute bottom-8 right-8 h-32 w-32">
 </div>
 
 <script src="/qr.js"></script>
@@ -254,19 +251,18 @@ $('#wall').addEventListener('click', async e => {
   renderWall();
 });
 
-/* Random pick every 10 minutes */
-const EVERY = 10 * 60 * 1000;
-let next = Date.now() + EVERY, run = 0, closeTimer, lastPhoto = '';
+/* Random pick every 10 minutes: three photos, just for fun */
+const EVERY = 10 * 60 * 1000, PICKS = 3;
+let next = Date.now() + EVERY, run = 0, closeTimer, lastPicks = [];
 const rnd = (a, b) => a + Math.random() * (b - a);
 const snap = v => Math.round(v / 4) * 4;        // keep every movement on the 4px pixel grid
 const fmt = ms => { const s = Math.ceil(ms / 1000); return pad(Math.floor(s / 60)) + ':' + pad(s % 60); };
-const cv = $('#spotCv');
-const draw = (img, block) => pixelDraw(cv, img, block, innerWidth * .8, innerHeight * .6);
+const shuffle = a => a.slice().sort(() => Math.random() - .5);
 
 function burst() {                              // square confetti that moves in steps, like sprites
   const box = $('#burst'), cols = ['#8ff0ff', '#ffffff', '#ff5fae', '#1f8fff'];
   box.innerHTML = '';
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 90; i++) {
     const p = document.createElement('i'), a = rnd(0, 6.28), d = rnd(180, innerWidth / 2.2), sz = [8, 12, 16][i % 3];
     p.style.cssText = `position:absolute;left:50%;top:50%;width:${sz}px;height:${sz}px;background:${cols[i % 4]}`;
     box.appendChild(p);
@@ -277,47 +273,64 @@ function burst() {                              // square confetti that moves in
 
 async function showRandom() {
   if (!photos.length) return;
-  const id = ++run, card = $('#spotCard'), title = $('#spotTitle'), cap = $('#spotCap');
-  const pick = prev => { const pool = photos.length > 1 ? photos.filter(n => n !== prev) : photos; return pool[Math.floor(Math.random() * pool.length)]; };
-  const winner = pick(lastPhoto); lastPhoto = winner;
+  const id = ++run, title = $('#spotTitle'), box = $('#spotCards'), k = Math.min(PICKS, photos.length);
+  // skip the last round's winners when the roll is big enough
+  const pool = photos.filter(n => !lastPicks.includes(n));
+  const winners = shuffle(pool.length >= k ? pool : photos).slice(0, k); lastPicks = winners;
 
   clearTimeout(closeTimer);
   $('#burst').innerHTML = '';
   $('#spot').style.display = 'flex';
   title.textContent = 'Shuffling the roll…';
-  cap.textContent = '';
-  // shuffle through at most 12 photos so a big roll doesn't load every image first
-  const reel = photos.filter(n => n !== winner).sort(() => Math.random() - .5).slice(0, 12).concat(winner);
-  const imgs = {};
+  box.innerHTML = winners.map((_, i) => `<figure class="print notch relative p-4 pb-14">
+      <canvas class="block bg-ink" role="img" aria-label="Pick ${i + 1}"></canvas>
+      <span class="lcd absolute -top-5 left-4 px-3 py-1 font-pixel text-3xl text-flash">#${i + 1}</span>
+      <figcaption class="absolute inset-x-0 bottom-3 text-center font-pixel text-2xl font-semibold text-navy"></figcaption></figure>`).join('');
+  const cards = [...box.children], cvs = cards.map(c => c.querySelector('canvas')), caps = cards.map(c => c.querySelector('figcaption'));
+  const narrow = innerWidth < 760;   // phones: cards stack, so each gets the width and a third of the height
+  const maxW = narrow ? innerWidth * .7 : Math.min(innerWidth * .28, innerWidth / k - 80), maxH = narrow ? innerHeight / k - 140 : innerHeight * .5;
+  const draw = (i, img, block) => pixelDraw(cvs[i], img, block, maxW, maxH);
+
+  // the reels spin through at most 12 other photos so a big roll doesn't load every image first
+  const reel = shuffle(photos.filter(n => !winners.includes(n))).slice(0, 12).concat(winners), imgs = {};
   await Promise.all(reel.map(async n => { imgs[n] = await loadImg(n); }));
   if (id !== run) return;
 
-  if (!calm) {
-    let prev = '';
-    for (let i = 0; i < 22; i++) {               // slot-machine shuffle, slowing down
-      prev = reel[i % reel.length];
-      draw(imgs[prev], 16);
-      cap.textContent = `Frame ${pad(photos.indexOf(prev) + 1)}`;
-      card.style.transform = `translate(${snap(rnd(-12, 12))}px,${snap(rnd(-8, 8))}px)`;
-      await sleep(60 + 380 * (i / 21) ** 3);
-      if (id !== run) return;
-    }
-    card.style.transform = '';
-    for (const b of [40, 28, 20, 14, 10, 7, 5, 3, 2]) {   // develop: big pixels resolve into the photo
-      draw(imgs[winner], b);
-      await sleep(110);
+  const reveal = async i => {                   // develop: big pixels resolve into the photo
+    if (!calm) for (const b of [40, 28, 20, 14, 10, 7, 5, 3, 2]) { draw(i, imgs[winners[i]], b); await sleep(90); if (id !== run) return; }
+    draw(i, imgs[winners[i]], 1);
+    caps[i].textContent = shotAt(winners[i]) ? `Shot ${shotAt(winners[i])}` : '';
+    if (!calm) cards[i].animate([{ transform: 'scale(.86)' }, { transform: 'scale(1.06)' }, { transform: 'scale(1)' }], { duration: 400, easing: 'steps(6)' });
+  };
+  const done = [];
+  if (calm) winners.forEach((_, i) => done.push(reveal(i)));
+  else {
+    const stopAt = winners.map((_, i) => 18 + i * 9), last = stopAt.at(-1);   // reels stop left to right
+    for (let step = 0; step <= last; step++) {
+      winners.forEach((_, i) => {
+        if (step < stopAt[i]) {
+          const n = reel[(step + i * 5) % reel.length];
+          draw(i, imgs[n], 16);
+          caps[i].textContent = '???';
+          cards[i].style.transform = `translate(${snap(rnd(-10, 10))}px,${snap(rnd(-6, 6))}px)`;
+        } else if (step === stopAt[i]) {
+          cards[i].style.transform = '';
+          title.textContent = i < k - 1 ? `Pick ${i + 1} of ${k}…` : `And the last one…`;
+          done.push(reveal(i));
+        }
+      });
+      await sleep(70 + 260 * (step / last) ** 3);
       if (id !== run) return;
     }
   }
-  draw(imgs[winner], 1);
-  title.textContent = 'Picked from the roll';
-  cap.textContent = `Frame ${pad(photos.indexOf(winner) + 1)} of ${pad(photos.length)}`;
+  await Promise.all(done);
+  if (id !== run) return;
+  title.textContent = k > 1 ? `${k} picks from the roll` : 'Picked from the roll';
   if (!calm) {
     $('#flash').animate([{ opacity: 0 }, { opacity: 1, offset: .1 }, { opacity: 0 }], { duration: 700, easing: 'steps(6)' });
-    card.animate([{ transform: 'scale(.8)' }, { transform: 'scale(1.06)' }, { transform: 'scale(1)' }], { duration: 450, easing: 'steps(6)' });
     burst();
   }
-  closeTimer = setTimeout(closeSpot, 10000);
+  closeTimer = setTimeout(closeSpot, 15000);
 }
 function closeSpot() { run++; clearTimeout(closeTimer); $('#spot').style.display = 'none'; }
 
