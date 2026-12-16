@@ -11,22 +11,35 @@
 <style>
   /* Darkroom under a safelight */
   body { background: conic-gradient(rgb(255 255 255 / .03) 25%, transparent 0 50%, rgb(255 255 255 / .03) 0 75%, transparent 0) 0 0 / 4px 4px, linear-gradient(180deg, var(--night), #172a74); }
-  /* Running gallery: lanes of prints that scroll sideways forever, alternate lanes the other way */
-  #wall { flex-direction: column; justify-content: center; gap: 16px; padding: 16px 0; }
-  .lane { overflow: hidden; padding: 8px 0; }
-  .track { display: flex; gap: 16px; width: max-content; animation: run var(--dur) linear infinite; animation-delay: var(--delay); }
-  .lane:nth-child(even) .track { animation-direction: reverse; }
-  .lane:hover .track { animation-play-state: paused; }   /* so the crew can click a print to delete it */
-  @keyframes run { to { transform: translateX(-50%); } }
-  @media (prefers-reduced-motion: reduce) { .track { animation: none; } }
-  .tile { position: relative; flex: none; width: calc(var(--s) + 16px); height: calc(var(--s) + 40px); padding: 8px 8px 32px; cursor: pointer; }
-  .tile img, .tile canvas { display: block; width: 100%; height: 100%; object-fit: cover; background: #1a0f12; image-rendering: auto; }
-  .tile canvas { position: absolute; inset: 8px 8px 32px; width: calc(100% - 16px); height: calc(100% - 40px); }
-  .tile.new { --bezel: var(--lcd); }
-  #wall.compact .time { display: none; }   /* small prints on a 720p screen: number only, the time won't fit */
-  .tile.in { animation: drop .5s steps(5) both; }
-  @keyframes drop { from { transform: translateY(-24px); opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { .tile.in { animation: none; } }
+  /* Pixel mosaic: the roll tiled edge to edge in 4 rows, grout lines between tiles */
+  #wall { display: none; grid-template-rows: repeat(4, 1fr); grid-auto-flow: column dense; gap: 4px; padding: 4px; }
+  .tile { position: relative; overflow: hidden; cursor: pointer; background: #1a0f12; }
+  .tile img, .tile canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .tile:hover { outline: 4px solid var(--lcd); outline-offset: -4px; z-index: 1; }
+  /* The fresh shot plays on an old wood-cabinet TV: curved glass with scanlines, a knob panel on the right */
+  .tile.big { grid-row: 2 / span 2; grid-column: var(--c) / span 2; z-index: 2; display: flex; gap: 12px; padding: 16px; overflow: visible; cursor: pointer;
+    background: repeating-linear-gradient(180deg, #7a4a26 0 8px, #6a3f20 8px 12px, #835330 12px 20px);
+    box-shadow: inset 4px 4px 0 #a06a3c, inset -4px -4px 0 #3e2310, 0 0 0 4px #1a0f12, 0 12px 0 4px rgb(0 0 0 / .35); }
+  .tile.big:hover { outline: none; }
+  .tile.big:hover .scr { outline: 4px solid var(--lcd); }
+  .scr { position: relative; flex: 1; overflow: hidden; border-radius: 12% / 14%; background: #0b0f0c;
+    box-shadow: 0 0 0 8px #262626, 0 0 0 12px #4a4a4a; margin: 12px; }
+  .scr img, .scr canvas { border-radius: inherit; }
+  .scr::after { content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit;
+    background: repeating-linear-gradient(180deg, transparent 0 2px, rgb(0 0 0 / .22) 2px 4px),
+      radial-gradient(ellipse at 35% 25%, rgb(255 255 255 / .16), transparent 40%),
+      radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / .65)); }
+  .scr .lcd { z-index: 4; }
+  .panel { width: 18%; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 16px 8px;
+    background: #2b2b2b; box-shadow: inset 4px 4px 0 #1a1a1a, inset -4px -4px 0 #4a4a4a; }
+  .knob { width: 56%; aspect-ratio: 1; border-radius: 50%; background: conic-gradient(#9aa1b8 0 10%, #dfe2ec 10% 45%, #9aa1b8 45% 60%, #dfe2ec 60%);
+    box-shadow: 0 0 0 4px #111, 0 4px 0 4px #000; position: relative; }
+  .knob::after { content: ''; position: absolute; left: 46%; top: 8%; width: 8%; height: 34%; background: #111; }
+  .knob + .knob { transform: rotate(120deg); }
+  .grille { flex: 1; width: 64%; background: repeating-linear-gradient(180deg, #111 0 4px, #3a3a3a 4px 8px); }
+  .led { width: 12px; height: 12px; background: var(--gel-hi); box-shadow: inset 4px 4px 0 #ffd0d5, 0 0 0 4px #111; }
+  .tile.big .num { position: static; }
+  .tile .num { position: absolute; left: 8px; bottom: 8px; }
 </style>
 </head>
 <body class="flex h-screen flex-col overflow-hidden antialiased">
@@ -46,7 +59,7 @@
 </header>
 
 <main class="relative min-h-0 flex-1">
-  <!-- Running gallery: every photo as a print, newest first, scrolling in lanes -->
+  <!-- Pixel mosaic: every photo tiled in 4 rows, newest first -->
   <div id="wall" class="absolute inset-0 hidden" aria-label="All photos"></div>
   <div id="empty" class="absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
     <img src="/img/mascot.gif" alt="" class="sprite w-48">
@@ -105,53 +118,75 @@ function pixelDraw(cv, img, block, maxW, maxH) {
   ctx.drawImage(small, 0, 0, small.width, small.height, 0, 0, cv.width, cv.height);
 }
 
-/* Running gallery: photos dealt newest first into 4 lanes. Each lane repeats its prints until one copy is wider
-   than the screen, then holds two copies and slides by half, so the loop never shows a seam */
-const GAP = 16, SPEED = 60, T0 = performance.now();   // SPEED in px per second
-let fresh = new Set(), justIn = new Set();   // fresh: marked New for a minute; justIn: develops once
-const print = ([n, i]) => `<div class="tile print notch${fresh.has(n) ? ' new' : ''}${justIn.has(n) ? ' in' : ''}" data-name="${n}" title="Frame ${pad(i + 1)}">
-    <img src="/uploads/${n}" alt="Frame ${pad(i + 1)}${shotAt(n) ? ', shot at ' + shotAt(n) : ''}">
-    <span class="absolute inset-x-2 bottom-1 flex justify-between font-label text-sm text-navy"><span>${pad(i + 1)}</span><span class="time text-navy/60">${shotAt(n)}</span></span>
-    ${fresh.has(n) ? '<span class="lcd absolute -top-3 left-3 px-2 py-0.5 font-pixel text-base text-flash">New</span>' : ''}</div>`;
+/* Pixel mosaic: 4 rows of tiles, columns as many as keep the tiles about square. The roll repeats until every
+   tile is filled. A fresh shot takes a 2x2 tile in the middle for a minute; every few seconds one tile pixel-flips
+   to another photo, so the wall keeps changing without scrolling */
+const ROWS = 4, FLIP_EVERY = 2500;
+let fresh = new Set(), justIn = new Set();   // fresh: big and marked New for a minute; justIn: develops once
+const tile = (n, big) => {
+  const img = `<img src="/uploads/${n}" alt="Frame ${pad(photos.indexOf(n) + 1)}${shotAt(n) ? ', shot at ' + shotAt(n) : ''}">`;
+  const num = `<span class="num lcd px-2 py-0.5 font-pixel text-base">${pad(photos.indexOf(n) + 1)}</span>`;
+  return `<div class="tile${big ? ' big' : ''}${justIn.has(n) ? ' in' : ''}" data-name="${n}" title="Frame ${pad(photos.indexOf(n) + 1)}">` + (big
+    ? `<div class="scr">${img}<span class="lcd absolute left-[9%] top-[9%] px-2 py-0.5 font-pixel text-lg text-flash">New</span></div>
+       <div class="panel">${num}<i class="knob"></i><i class="knob"></i><i class="grille"></i><i class="led"></i></div>`
+    : img + num) + '</div>';
+};
 function renderWall() {
   $('#count').textContent = pad(photos.length);
   $('#empty').style.display = photos.length ? 'none' : '';
-  $('#wall').style.display = photos.length ? 'flex' : '';
+  $('#wall').style.display = photos.length ? 'grid' : '';
   if (!photos.length) return;
-  const W = $('main').clientWidth, H = $('main').clientHeight - 32;
-  const lanes = 4;
-  const s = Math.floor((H - GAP * (lanes - 1)) / lanes) - 16 - 40;   // image side: lane height minus lane padding and print border
-  const newest = photos.map((n, i) => [n, i]).reverse();
-  $('#wall').style.setProperty('--s', s + 'px');
-  $('#wall').classList.toggle('compact', s < 150);
-  $('#wall').innerHTML = Array.from({ length: lanes }, (_, l) => {
-    let row = newest.filter((_, k) => k % lanes === l);
-    if (!row.length) row = [newest[(l + 1) % newest.length]];   // fewer photos than lanes: borrow one so no lane is empty
-    const copy = () => row.length * (s + 16 + GAP);
-    const one = row.slice(); while (copy() < W) row = row.concat(one);
-    const dur = copy() / SPEED;
-    return `<div class="lane"><div class="track" style="--dur:${dur}s;--delay:${-((performance.now() - T0) / 1000 % dur)}s">${row.concat(row).map(print).join('')}</div></div>`;
-  }).join('');
-  if (!calm) $('#wall').querySelectorAll('.tile.in').forEach(develop);
+  const W = $('main').clientWidth, H = $('main').clientHeight;
+  const cols = Math.max(2, Math.round(W / (H / ROWS))), newest = photos.slice().reverse();
+  const hero = newest.find(n => fresh.has(n));
+  const rest = hero ? newest.filter(n => n !== hero) : newest, slots = cols * ROWS - (hero ? 4 : 0);
+  // tiles fill column by column: give each the least-used photo that differs from the tile above and to the left
+  const used = new Map(rest.map(n => [n, 0])), deal = [];
+  for (let k = 0; k < slots && rest.length; k++) {
+    const cost = n => used.get(n) + (n === deal[k - 1] || n === deal[k - ROWS] ? 1e6 : 0);
+    const n = rest.reduce((a, b) => cost(b) < cost(a) ? b : a);
+    used.set(n, used.get(n) + 1); deal.push(n);
+  }
+  $('#wall').style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+  $('#wall').style.setProperty('--c', Math.floor(cols / 2));
+  $('#wall').innerHTML = (hero ? tile(hero, true) : '') + deal.map(n => tile(n)).join('');
+  if (!calm) $('#wall').querySelectorAll('.tile.in').forEach(t => pixelSwap(t, null, t.dataset.name));
   justIn.clear();
 }
-// a new print develops from big pixels to sharp, like the camera's viewfinder
-async function develop(li) {
-  const img = await loadImg(li.dataset.name), cv = document.createElement('canvas'), box = li.querySelector('img');
-  const w = box.clientWidth, h = box.clientHeight, side = Math.min(img.naturalWidth, img.naturalHeight);
-  if (!side || !w) return;
-  li.appendChild(cv);
-  cv.width = w; cv.height = h;
-  const ctx = cv.getContext('2d'), sx = (img.naturalWidth - side) / 2, sy = (img.naturalHeight - side) / 2;
-  for (const b of [32, 16, 8, 4, 2]) {
-    small.width = Math.max(1, Math.round(w / b)); small.height = Math.max(1, Math.round(h / b));
-    sctx.drawImage(img, sx, sy, side, side, 0, 0, small.width, small.height);
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(small, 0, 0, small.width, small.height, 0, 0, w, h);
-    await sleep(140);
-  }
+// cover-crop img into a canvas at a given pixel block size (1 = sharp)
+function drawBlock(cv, img, block) {
+  const w = cv.width, h = cv.height, k = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+  const sw = w / k, sh = h / k, sx = (img.naturalWidth - sw) / 2, sy = (img.naturalHeight - sh) / 2, ctx = cv.getContext('2d');
+  small.width = Math.max(1, Math.round(w / block)); small.height = Math.max(1, Math.round(h / block));
+  sctx.drawImage(img, sx, sy, sw, sh, 0, 0, small.width, small.height);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(small, 0, 0, small.width, small.height, 0, 0, w, h);
+}
+// dissolve a tile into big pixels, swap the photo underneath, then sharpen it back (from = null: develop only)
+async function pixelSwap(t, from, to) {
+  const cv = document.createElement('canvas'), img = t.querySelector('img'), box = img.parentElement;   // the TV draws in its screen
+  cv.width = box.clientWidth; cv.height = box.clientHeight;
+  if (!cv.width) return;
+  const [a, b] = await Promise.all([from && loadImg(from), loadImg(to)]);
+  if (!b.naturalWidth) return;
+  box.appendChild(cv);
+  if (a?.naturalWidth) for (const k of [4, 8, 16, 32]) { drawBlock(cv, a, k); await sleep(90); }
+  img.src = '/uploads/' + to; t.dataset.name = to;
+  t.title = img.alt = 'Frame ' + pad(photos.indexOf(to) + 1);
+  t.querySelector('.num').textContent = pad(photos.indexOf(to) + 1);
+  for (const k of [32, 16, 8, 4, 2]) { drawBlock(cv, b, k); await sleep(from ? 90 : 140); }
   cv.remove();
 }
+// every few seconds: one small tile turns into the photo the wall shows least right now
+setInterval(() => {
+  if (calm || photos.length < 2 || $('#wall:hover') || $('#spot').style.display !== 'none') return;
+  const tiles = [...document.querySelectorAll('#wall .tile:not(.big)')];
+  if (!tiles.length) return;
+  const shown = {}; photos.forEach(n => shown[n] = 0); tiles.forEach(t => shown[t.dataset.name]++);
+  const t = tiles[Math.floor(Math.random() * tiles.length)];
+  const pick = photos.filter(n => n !== t.dataset.name).sort((x, y) => shown[x] - shown[y] || Math.random() - .5)[0];
+  pixelSwap(t, t.dataset.name, pick);
+}, FLIP_EVERY);
 addEventListener('resize', renderWall);
 
 async function refresh() {
@@ -160,8 +195,8 @@ async function refresh() {
     if (d.join() === sig) return;
     const first = !sig, added = d.filter(n => !photos.includes(n));
     sig = d.join(); photos = d;
-    if (!first && added.length) {   // new shots are marked "New" for a minute
-      added.forEach(n => { fresh.add(n); justIn.add(n); setTimeout(() => { fresh.delete(n); document.querySelectorAll(`.tile[data-name="${n}"]`).forEach(t => { t.classList.remove('new'); t.querySelector('.lcd')?.remove(); }); }, 60000); });
+    if (!first && added.length) {   // new shots take the big tile for a minute
+      added.forEach(n => { fresh.add(n); justIn.add(n); setTimeout(() => { fresh.delete(n); renderWall(); }, 60000); });
     }
     renderWall();
   } catch {}

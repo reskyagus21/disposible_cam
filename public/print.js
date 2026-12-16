@@ -198,10 +198,12 @@ const DECOR = {
   // desktop shortcuts down the left margin, a pixel scrollbar on the right
   window(ctx, { H, U, W }, frame) {
     const p = frame.pad, items = [['monitor', 'My PC'], ['floppy', 'A:'], ['note', 'mix.mp3'], ['cassette', 'tape'], ['headphones', 'audio'], ['cursor', 'click']];
-    for (let i = 0, y = p.t * U; y + 7 * U < H - p.b * U; i++, y += 10 * U) {
+    for (let i = 0, y = p.t * U; y + 8.5 * U < H - p.b * U; i++, y += 11 * U) {
       const [name, label] = items[i % items.length], px = 0.55 * U, { w } = iconSize(name, px);
       icon(ctx, name, p.l * U / 2 - w / 2, y, px, C.aqua);
-      text(ctx, label, p.l * U / 2, y + 7.2 * U, Math.round(1.2 * U), C.navy, { font: 'Silkscreen', weight: 400, align: 'center' });
+      ctx.font = `400 ${2 * U}px "Silkscreen"`;
+      const size = Math.round(2 * U * Math.min(1, (p.l - 1.5) * U / ctx.measureText(label).width));   // as big as the margin allows
+      text(ctx, label, p.l * U / 2, y + 6.4 * U + size, size, C.navy, { font: 'Silkscreen', weight: 400, align: 'center' });
     }
     const x = W - 4.5 * U, y0 = p.t * U, y1 = H - p.b * U;
     ctx.fillStyle = '#c4c9d8'; ctx.fillRect(x, y0, 3 * U, y1 - y0);
