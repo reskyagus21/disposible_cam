@@ -6,7 +6,7 @@
   "regions": ["sin1"],
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api" },
-    { "source": "/uploads/:name", "destination": "https://l17n9ytqzn9p9fnn.public.blob.vercel-storage.com/photos/:name" },
+    { "source": "/uploads/:name", "destination": "https://pub-8b4db203466248f7b91d03f42d923e71.r2.dev/photos/:name" },
     { "source": "/layar", "destination": "/screen" }
   ]
 }

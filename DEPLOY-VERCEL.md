@@ -8,7 +8,7 @@ Server saat ini (`server.js`) tidak bisa langsung jalan di Vercel:
 
 | Sekarang (laptop) | Di Vercel |
 |---|---|
-| Foto disimpan di folder `uploads/` | Disk Vercel hanya bisa dibaca dan hilang di tiap request, jadi foto harus disimpan di **Vercel Blob** |
+| Foto disimpan di folder `uploads/` | Disk Vercel hanya bisa dibaca dan hilang di tiap request, jadi foto disimpan di **Cloudflare R2** |
 | Server Express jalan terus (`app.listen`) | Express jalan sebagai **serverless function** yang hidup per request |
 | Sertifikat self-signed dan port 3443 | Vercel sudah memberi HTTPS asli, jadi `certs/` dan redirect tidak dipakai, dan tamu tidak lagi melihat peringatan sertifikat |
 | Upload sampai 8 MB | Body request ke function maksimal **4,5 MB**, jadi batasnya diturunkan ke 4 MB. Foto dari kamera live sekitar 1600 px dan biasanya di bawah 1 MB, jadi aman. |
@@ -18,22 +18,23 @@ Halaman `public/` (index.html, screen.html, film.js, CSS, font) tidak perlu diub
 
 `server.js` tetap dipakai untuk mode offline di laptop. Versi Vercel ditulis sebagai file baru.
 
-## 1. Siapkan Vercel Blob
+## 1. Siapkan Cloudflare R2
 
 1. Buat project di [vercel.com](https://vercel.com) dan hubungkan repo ini.
-2. Buka **Storage → Create → Blob**, lalu sambungkan store itu ke project. Vercel otomatis menambahkan env var `BLOB_READ_WRITE_TOKEN`.
-3. Di **Settings → Environment Variables**, tambahkan `CREW_PIN`, isinya PIN rahasia untuk menghapus foto (misal 6 angka).
-4. Catat **ID store** dari URL publik Blob. Bentuknya `https://<STORE_ID>.public.blob.vercel-storage.com`.
+2. Di dashboard Cloudflare, buka **R2 → Create bucket** (misal `dispocam`).
+3. Di bucket itu, buka **Settings → Public access** dan aktifkan **R2.dev subdomain** (atau sambungkan custom domain). Catat URL publiknya, bentuknya `https://pub-<ID>.r2.dev`.
+4. Buka **R2 → Manage API tokens → Create API token** dengan izin **Object Read & Write** untuk bucket itu. Catat *Access Key ID*, *Secret Access Key*, dan *Account ID*.
+5. Di Vercel, **Settings → Environment Variables**, tambahkan:
+   - `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`
+   - `CREW_PIN`, isinya PIN rahasia untuk menghapus foto (misal 6 angka)
 
-Install SDK-nya:
+Tidak ada SDK tambahan: `lib/r2.js` menandatangani request S3 sendiri dengan `crypto` bawaan Node.
 
-```bash
-npm install @vercel/blob
-```
+**Memindahkan foto lama dari Vercel Blob:** jalankan sekali `scripts/blob-to-r2.js` dengan env Blob dan R2 sekaligus (lihat komentar di atas file). Foto yang sudah ada di R2 dilewati, jadi aman dijalankan ulang.
 
 ## 2. Function Vercel: `api/index.js`
 
-File ini sudah ada di repo dan menggantikan `server.js` di Vercel. API-nya sama (`GET /api/photos`, `POST /api/upload`, `DELETE /api/photos/:name`), tapi foto disimpan di Blob.
+File ini sudah ada di repo dan menggantikan `server.js` di Vercel. API-nya sama (`GET /api/photos`, `POST /api/upload`, `DELETE /api/photos/:name`), tapi foto disimpan di R2.
 
 Aturannya:
 - **Batas 10 foto per tamu, bukan total.** Tiap HP membuat ID acak (disimpan di `localStorage`) dan mengirimnya di header `x-guest`. Nama file hanya memuat hash ID itu: `<waktu>-<hash>-<acak>.jpg`.
@@ -43,7 +44,7 @@ Aturannya:
 
 ## 3. Buat `vercel.json`
 
-Ganti `STORE_ID` dengan ID store dari langkah 1.
+Ganti `R2_PUBLIC_URL` dengan URL publik bucket dari langkah 1.
 
 ```json
 {
@@ -52,7 +53,7 @@ Ganti `STORE_ID` dengan ID store dari langkah 1.
   "cleanUrls": true,
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api" },
-    { "source": "/uploads/:name", "destination": "https://STORE_ID.public.blob.vercel-storage.com/photos/:name" },
+    { "source": "/uploads/:name", "destination": "R2_PUBLIC_URL/photos/:name" },
     { "source": "/layar", "destination": "/screen" }
   ]
 }
@@ -62,7 +63,7 @@ Arti tiap aturan:
 - `outputDirectory: public` membuat semua halaman dan aset disajikan langsung dari CDN Vercel.
 - `cleanUrls` membuat `/screen` membuka `screen.html`.
 - `/api/...` diteruskan ke function di `api/index.js`.
-- `/uploads/<nama>` diteruskan ke file di Blob. Frontend tetap memakai `/uploads/...` seperti sebelumnya.
+- `/uploads/<nama>` diteruskan ke file di bucket R2. Frontend tetap memakai `/uploads/...` seperti sebelumnya.
 
 Tambahkan juga `.vercelignore` supaya private key dan foto lokal tidak ikut ter-upload:
 
@@ -104,7 +105,7 @@ Link yang dibagikan:
 
 ## Hal yang perlu diketahui
 
-- **Kuota Blob.** Layar besar mengecek foto baru tiap 4 detik, sekitar 900 panggilan `list()` per jam. Panggilan ini dihitung sebagai *advanced operation*. HP tamu hanya memanggil `list()` saat halaman dibuka, upload dan hapus. Cek kuota paket di dashboard Vercel (Storage → Blob → Usage) sebelum acara. Kalau mepet, naikkan interval polling di `screen.html` dan `index.html`.
+- **Kuota R2.** Layar besar mengecek foto baru tiap 4 detik, sekitar 900 panggilan list per jam (operasi Class A). Paket gratis R2 memberi 1 juta operasi Class A per bulan dan egress gratis, jadi satu malam acara jauh di bawah batas.
 - **Batas 10 foto per HP, bukan per orang.** Tamu yang membuka browser lain atau mode incognito mendapat roll baru. Untuk acara kantor ini wajar diterima.
 - **Butuh internet.** Versi Vercel tidak jalan offline. Kalau Wi-Fi venue tidak bisa diandalkan, pakai mode laptop (`npm start`) seperti di Readme.
-- **Mengosongkan roll untuk acara berikutnya:** hapus semua file di folder `photos/` lewat dashboard Blob, atau hapus satu per satu dari layar besar dengan PIN.
+- **Mengosongkan roll untuk acara berikutnya:** hapus semua file di folder `photos/` lewat dashboard R2, atau hapus satu per satu dari layar besar dengan PIN.

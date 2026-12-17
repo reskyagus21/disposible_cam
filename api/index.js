@@ -1,11 +1,11 @@
 const express = require('express');
 const multer = require('multer');
 const crypto = require('crypto');
-const { put, list, del } = require('@vercel/blob');
+const { put, list, del } = require('../lib/r2');
 
 const app = express();
 const MAX = 10;                 // batas foto per tamu (per HP)
-const PREFIX = 'photos/';       // folder di Blob
+const PREFIX = 'photos/';       // folder di bucket R2
 const EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' };
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -15,14 +15,7 @@ const upload = multer({
 
 // Nama file diawali timestamp, jadi urut nama = urut waktu, dan layar membaca jam foto dari situ
 async function photos() {
-  const out = [];
-  let cursor;
-  do {
-    const r = await list({ prefix: PREFIX, limit: 1000, cursor });
-    out.push(...r.blobs.map(b => b.pathname.slice(PREFIX.length)));
-    cursor = r.hasMore ? r.cursor : undefined;
-  } while (cursor);
-  return out.sort();
+  return (await list(PREFIX)).map(k => k.slice(PREFIX.length)).sort();
 }
 // Each phone sends a random id; photo names carry only its hash: `${time}-${owner}-${rand}.ext`
 const owner = id => /^[a-z0-9]{8,32}$/.test(id || '') ? crypto.createHash('sha256').update(id).digest('hex').slice(0, 12) : '';
@@ -44,7 +37,7 @@ app.post('/api/upload', (req, res) => {
       if (files.length > left) return res.status(400).json({ error: left ? `Only ${left} frames left on your roll.` : 'Your roll is full.' });
       await Promise.all(files.map(f => {
         const name = `${Date.now()}-${me}-${Math.random().toString(36).slice(2, 8)}${EXT[f.mimetype]}`;
-        return put(PREFIX + name, f.buffer, { access: 'public', contentType: f.mimetype, addRandomSuffix: false });
+        return put(PREFIX + name, f.buffer, f.mimetype);
       }));
       res.json(await view(me));
     } catch (e) { res.status(500).json({ error: e.message }); }
@@ -57,8 +50,7 @@ app.delete('/api/photos/:name', async (req, res) => {
     const name = req.params.name.replace(/[^\w.-]/g, ''), me = owner(req.get('x-guest'));
     const crew = process.env.CREW_PIN && req.get('x-crew-pin') === process.env.CREW_PIN;
     if (!crew && !(me && ownedBy(name, me))) return res.status(403).json({ error: 'You can only delete your own photos.' });
-    const { blobs } = await list({ prefix: PREFIX + name, limit: 1 });
-    if (blobs[0] && blobs[0].pathname === PREFIX + name) await del(blobs[0].url);
+    if (name) await del(PREFIX + name);
     res.json(await view(me));
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
