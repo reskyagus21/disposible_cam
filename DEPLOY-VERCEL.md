@@ -30,8 +30,6 @@ Halaman `public/` (index.html, screen.html, film.js, CSS, font) tidak perlu diub
 
 Tidak ada SDK tambahan: `lib/r2.js` menandatangani request S3 sendiri dengan `crypto` bawaan Node.
 
-**Memindahkan foto lama dari Vercel Blob:** jalankan sekali `scripts/blob-to-r2.js` dengan env Blob dan R2 sekaligus (lihat komentar di atas file). Foto yang sudah ada di R2 dilewati, jadi aman dijalankan ulang.
-
 ## 2. Function Vercel: `api/index.js`
 
 File ini sudah ada di repo dan menggantikan `server.js` di Vercel. API-nya sama (`GET /api/photos`, `POST /api/upload`, `DELETE /api/photos/:name`), tapi foto disimpan di R2.
