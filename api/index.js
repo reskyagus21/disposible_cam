@@ -2,6 +2,7 @@ const express = require('express');
 const multer = require('multer');
 const crypto = require('crypto');
 const { put, list, del } = require('../lib/r2');
+const isImage = require('../lib/sniff');
 
 const app = express();
 const MAX = 10;                 // batas foto per tamu (per HP)
@@ -19,6 +20,7 @@ async function photos() {
 }
 // Each phone sends a random id; photo names carry only its hash: `${time}-${owner}-${rand}.ext`
 const owner = id => /^[a-z0-9]{8,32}$/.test(id || '') ? crypto.createHash('sha256').update(id).digest('hex').slice(0, 12) : '';
+const NAME = /^\d+-[a-f0-9]{12}-[a-z0-9]+\.(jpg|png|webp|gif)$/;   // the only names upload creates
 const ownedBy = (n, me) => n.split('-')[1] === me;
 const view = async me => me ? (await photos()).filter(n => ownedBy(n, me)) : photos();   // a guest sees their own roll, the screen sees all
 
@@ -30,7 +32,7 @@ app.post('/api/upload', (req, res) => {
   upload.array('photos', MAX)(req, res, async err => {
     try {
       if (err) return res.status(400).json({ error: err.message });
-      const files = req.files || [], me = owner(req.get('x-guest'));
+      const files = (req.files || []).filter(f => isImage(f.buffer, f.mimetype)), me = owner(req.get('x-guest'));
       if (!me) return res.status(400).json({ error: 'Reload the page and try again.' });
       if (!files.length) return res.status(400).json({ error: 'No valid photos. Use JPG, PNG, WEBP or GIF, up to 4 MB each.' });
       const left = MAX - (await view(me)).length;
@@ -50,7 +52,8 @@ app.delete('/api/photos/:name', async (req, res) => {
     const name = req.params.name.replace(/[^\w.-]/g, ''), me = owner(req.get('x-guest'));
     const crew = process.env.CREW_PIN && req.get('x-crew-pin') === process.env.CREW_PIN;
     if (!crew && !(me && ownedBy(name, me))) return res.status(403).json({ error: 'You can only delete your own photos.' });
-    if (name) await del(PREFIX + name);
+    if (!NAME.test(name)) return res.status(400).json({ error: 'Unknown photo.' });
+    await del(PREFIX + name);
     res.json(await view(me));
   } catch (e) { res.status(500).json({ error: e.message }); }
 });

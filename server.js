@@ -6,6 +6,7 @@ const os = require('os');
 const https = require('https');
 const { execFileSync } = require('child_process');
 const crypto = require('crypto');
+const isImage = require('./lib/sniff');
 
 const app = express();
 const MAX = 10;                                   // batas foto per tamu (per HP)
@@ -64,7 +65,7 @@ app.get('/api/guest-url', (req, res) => {
 app.post('/api/upload', (req, res) => {
   upload.array('photos', MAX)(req, res, err => {
     if (err) return res.status(400).json({ error: err.message });
-    const files = req.files || [], me = owner(req.get('x-guest'));
+    const files = (req.files || []).filter(f => isImage(f.buffer, f.mimetype)), me = owner(req.get('x-guest'));
     if (!me) return res.status(400).json({ error: 'Reload the page and try again.' });
     const left = MAX - view(me).length;
     if (!files.length) return res.status(400).json({ error: 'No valid photos. Use JPG, PNG, WEBP or GIF, up to 8 MB each.' });

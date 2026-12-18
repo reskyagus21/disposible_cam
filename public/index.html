@@ -216,6 +216,18 @@ $('#printSave').addEventListener('click', () => $('#printCv').toBlob(b => save(b
 const offline = () => msg('Can’t reach the camera server. Check you’re on the event Wi-Fi.', 1);
 async function load() { try { photos = await (await fetch('/api/photos', { headers: H })).json(); render(); } catch { offline(); } }
 
+// Gallery photos from a phone are often 3–8 MB: scale them to the live camera's 1600 px JPEG. GIFs stay as they are.
+async function shrink(f) {
+  if (f.type === 'image/gif' || f.size < 1.5e6) return f;
+  try {
+    const img = await createImageBitmap(f), k = Math.min(1, 1600 / Math.max(img.width, img.height));
+    const c = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * k), height: Math.round(img.height * k) });
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+    return blob ? new File([blob], 'photo.jpg', { type: 'image/jpeg' }) : f;
+  } catch { return f; }   // a format the browser can't decode goes up as is
+}
+
 async function send(list) {
   let files = [...list].filter(f => f.type.startsWith('image/'));
   const left = MAX - photos.length;
@@ -223,15 +235,18 @@ async function send(list) {
   if (left <= 0) return msg('Your roll is full. Delete a frame to make room.', 1);
   const skipped = files.length - left;
   files = files.slice(0, left);
-  const fd = new FormData();
-  files.forEach(f => fd.append('photos', f));
   msg('Developing…');
   busy = true; render();
   try {
-    const r = await fetch('/api/upload', { method: 'POST', body: fd, headers: H });
-    const d = await r.json();
-    if (!r.ok) return msg(d.error, 1);
-    photos = d; render();
+    // one photo per request: the server takes at most 4.5 MB per request
+    for (const f of files) {
+      const fd = new FormData();
+      fd.append('photos', await shrink(f));
+      const r = await fetch('/api/upload', { method: 'POST', body: fd, headers: H });
+      const d = await r.json().catch(() => ({ error: 'That photo is too big to upload.' }));
+      if (!r.ok) return msg(d.error, 1);
+      photos = d; render();
+    }
     msg(`${files.length} ${files.length > 1 ? 'photos' : 'photo'} added. They’re on the big screen now.` + (skipped > 0 ? ` ${skipped} didn’t fit on your roll.` : ''));
   } catch { offline(); }
   finally { busy = false; render(); }
