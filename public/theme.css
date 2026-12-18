@@ -94,8 +94,6 @@ img.sprite, .sprite img { image-rendering: pixelated; }
 
 kbd { display: inline-block; min-width: 1.6em; padding: 0 .4em; background: #fff; color: var(--navy); font: 400 .8em/1.6 'Silkscreen', monospace; text-align: center; box-shadow: inset 0 -2px 0 var(--lo), 0 0 0 2px var(--navy); }
 
-#file:focus-visible + label { outline: 4px solid var(--aqua); outline-offset: 4px; }
-body.dragging { outline: 8px dashed var(--aqua); outline-offset: -16px; }
 
 ::-webkit-scrollbar { width: 12px; height: 12px; background: var(--silver); }
 ::-webkit-scrollbar-thumb { background: var(--lo); border: 4px solid var(--silver); }
